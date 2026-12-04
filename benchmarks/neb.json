@@ -5,6 +5,66 @@
   "benchmarks": [
     {
       "miner": "suprminer",
+      "version": "1.9.74",
+      "gpu": "RTX 5090",
+      "vendor": "nvidia",
+      "power_w": 600,
+      "rates": {
+        "kepler": 1198000000,
+        "tess": 12015000000
+      },
+      "date": "2026-12-04",
+      "source": "https://github.com/ocminer/suprminer/releases/tag/v1.9.74",
+      "note": "Mean per block over six replayed mainnet block pairs (one Kepler model), every share checked; vs 1.9.73 Kepler +14.2%, TESS +21.1%.",
+      "fee": 0
+    },
+    {
+      "miner": "suprminer",
+      "version": "1.9.74",
+      "gpu": "RTX 5080",
+      "vendor": "nvidia",
+      "power_w": 400,
+      "rates": {
+        "kepler": 355450000,
+        "tess": 5903550000
+      },
+      "date": "2026-12-04",
+      "source": "https://github.com/ocminer/suprminer/releases/tag/v1.9.74",
+      "note": "Rates of 1.9.68: mean of four matched Kepler/TESS block pairs, Linux; 1.9.74 runs the same NEB code on this card.",
+      "fee": 0
+    },
+    {
+      "miner": "suprminer",
+      "version": "1.9.74",
+      "gpu": "RTX 5070 Ti",
+      "vendor": "nvidia",
+      "power_w": 350,
+      "rates": {
+        "kepler": 531000000,
+        "tess": 5674000000
+      },
+      "date": "2026-12-04",
+      "source": "https://github.com/ocminer/suprminer/releases/tag/v1.9.74",
+      "note": "Mean per block over six replayed mainnet block pairs (one Kepler model), every share checked; vs 1.9.73 Kepler +2.9%, TESS +76.4%.",
+      "fee": 0
+    },
+    {
+      "miner": "suprminer",
+      "version": "1.9.74",
+      "gpu": "RTX 3070",
+      "vendor": "nvidia",
+      "power_w": 250,
+      "rates": {
+        "kepler": 181700000,
+        "tess": 1496560000
+      },
+      "date": "2026-12-04",
+      "source": "https://github.com/ocminer/suprminer/releases/tag/v1.9.74",
+      "note": "Rates of 1.9.68 (four matched block pairs, mean of two cards, Linux); 1.9.73 added TESS +3.7 to +5.8% on this card, not included.",
+      "fee": 0
+    },
+    {
+      "miner": "suprminer",
       "version": "1.9.61",
       "gpu": "RX 9070 XT",
       "vendor": "amd",
