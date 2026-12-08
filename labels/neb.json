@@ -17,6 +17,7 @@
     {"address": "neb17jws4a7qwedr42xkvk2hdq8ca6sug8v9sgt769z43h3hlnytj3wsgfhge0", "name": "rabidmining", "category": "pool", "url": "https://rabidmining.com", "fee": 1, "fee_source": "https://rabidmining.com"},
     {"address": "neb1p00la9dr67g35wyqcdcc674qgd4kmnvzxdaspg0t4zrrrfqzemfq2xp00l", "name": "GB Pool", "category": "pool", "url": "https://neb.pool.army", "fee": 1, "fee_source": "https://neb.pool.army/api/pool"},
     {"address": "neb1shzpvsrv5tzfmuum36smxlerv9ynasy0s48mv5y53jsns9q98fusfj4f5r", "name": "RigsPool", "category": "pool", "url": "https://rigspool.com", "fee": 1, "fee_source": "https://rigspool.com/api/v1/pool-fees"},
-    {"address": "neb1xhvdxcesya2sqrkl4cjz0sk7dxpxadhh4fq6fn4jnr3z3ujrjujq3yl0g9", "name": "AethelBlock", "category": "pool", "url": "https://aethelblock.com", "fee": 1, "fee_source": "https://aethelblock.com/api/pools"}
+    {"address": "neb1xhvdxcesya2sqrkl4cjz0sk7dxpxadhh4fq6fn4jnr3z3ujrjujq3yl0g9", "name": "AethelBlock", "category": "pool", "url": "https://aethelblock.com", "fee": 1, "fee_source": "https://aethelblock.com/api/pools"},
+    {"address": "neb1k4kuu0jvzqc6xv550vjm3f4j2hm3fxnn2xgr6ynrcxx02mpdjgtqazuwq3", "name": "HeroMiners", "category": "pool", "url": "https://neb.herominers.com", "fee": 1}
   ]
 }
