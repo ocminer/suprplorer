@@ -273,13 +273,13 @@ class UtxoMysqlAdapter {
 
   // Per model (slot = height mod K): blocks, the time spent on them and the attempts they took.
   // The interval of a block is its time minus its parent's, so it counts the time spent on that block's model.
-  async modelStats(seconds = 86400, k = 2) {
+  async modelStats(seconds = 86400, k = 2, minHeight = 0) {
     await this.genesis();
     const t = await this.tip();
     const rows = await this.q('SELECT x.height % ? slot, COUNT(*) n, SUM(x.dt) st, SUM(x.difficulty) sd, AVG(x.difficulty) ad, ' +
       'MIN(x.dt) mindt, MAX(x.dt) maxdt FROM (SELECT b.height, b.difficulty, CAST(b.time AS SIGNED) - CAST(p.time AS SIGNED) dt ' +
-      'FROM blocks b JOIN blocks p ON p.height = b.height - 1 WHERE b.time > ? AND b.height > 0) x GROUP BY slot ORDER BY slot',
-      [k, t.time - seconds]);
+      'FROM blocks b JOIN blocks p ON p.height = b.height - 1 WHERE b.time > ? AND b.height > ?) x GROUP BY slot ORDER BY slot',
+      [k, t.time - seconds, Math.max(0, minHeight - 1)]);
     const total = rows.reduce((s, r) => s + Math.max(0, Number(r.st)), 0) || 1;
     return Array.from({ length: k }, (_, i) => {
       const r = rows.find(x => Number(x.slot) === i);
@@ -291,7 +291,7 @@ class UtxoMysqlAdapter {
   }
 
   // per-model hashrate and block time per bucket (same buckets as series())
-  async modelSeries(range = '24h', k = 2) {
+  async modelSeries(range = '24h', k = 2, minHeight = 0) {
     await this.genesis();
     const t = await this.tip();
     let { span, bucket } = RANGES[range] || RANGES['24h'];
@@ -301,8 +301,8 @@ class UtxoMysqlAdapter {
     }
     const rows = await this.q('SELECT FLOOR(x.time / ?) * ? AS bk, x.height % ? slot, COUNT(*) n, SUM(x.dt) st, SUM(x.difficulty) sd ' +
       'FROM (SELECT b.height, b.time, b.difficulty, CAST(b.time AS SIGNED) - CAST(p.time AS SIGNED) dt FROM blocks b ' +
-      'JOIN blocks p ON p.height = b.height - 1 WHERE b.time > ? AND b.height > 0) x GROUP BY bk, slot ORDER BY bk',
-      [bucket, bucket, k, t.time - span]);
+      'JOIN blocks p ON p.height = b.height - 1 WHERE b.time > ? AND b.height > ?) x GROUP BY bk, slot ORDER BY bk',
+      [bucket, bucket, k, t.time - span, Math.max(0, minHeight - 1)]);
     const by = new Map();
     for (const r of rows) {
       const b = Number(r.bk);

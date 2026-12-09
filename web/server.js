@@ -511,8 +511,12 @@ function coinRouter(coin, redis) {
     // the network of the last 3 hours (as the headline hashrate elsewhere): the hashrate climbs fast, a day
     // average would overstate what a card finds today; fees per block over a day (they are sparse)
     const WIN = 3 * 3600;
-    const [tip, stats, d1, s7] = await Promise.all([D.tip(), D.modelStats(WIN, K), D.issuance(86400), D.modelSeries('7d', K)]);
-    const net = CALC.network(models, stats, WIN);
+    // from the combined-ticket height on, only blocks of the new rule count (the network is measured in combined attempts)
+    const tip = await D.tip();
+    const combined = !!coin.combinedFrom && tip.height >= coin.combinedFrom;
+    const minH = combined ? coin.combinedFrom : 0;
+    const [stats, d1, s7] = await Promise.all([D.modelStats(WIN, K, minH), D.issuance(86400), D.modelSeries('7d', K, minH)]);
+    const net = CALC.network(models, stats, CALC.span(stats, WIN, combined));
     // growth of each model's hashrate: straight line through the last 24 hours, per day relative to now
     net.forEach((n, k) => {
       const p = FC.project(s7.x, s7.slots[k].hashrate.map(v => v || 0), { windowSecs: 86400 });
@@ -534,11 +538,13 @@ function coinRouter(coin, redis) {
     const vk = v => String(v).split('.').map(Number);
     const newer = (a, b) => { const x = vk(a), y = vk(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
     // each card with its miner's own dev fee (the pool's fee is applied per pool on the pages)
-    const cards = CALC.loadBenchmarks(coin.id, models.map(m => m.id)).map(b => {
-      const bpd = CALC.blocksPerDay(b.rates, net);
+    const mids = models.map(m => m.id);
+    const cards = CALC.loadBenchmarks(coin.id, mids).map(b => {
+      const cr = CALC.calcRates(b.rates, mids, combined);
+      const bpd = CALC.blocksPerDay(cr, net);
       const fee = Number(b.fee) >= 0 ? Number(b.fee) : 0;
       return { gpu: b.gpu, vendor: b.vendor, miner: b.miner, version: b.version, power: b.power_w, rates: b.rates, date: b.date, fee,
-        parts: CALC.parts(b.rates, net),
+        parts: CALC.parts(cr, net), calcRates: cr, combinedRate: combined ? CALC.combinedRate(b.rates, mids) : null,
         source: b.source, note: b.note || null, auto: b.auto, upcoming: !!b.upcoming, blocksPerDay: bpd, grossPerDay: bpd * minerReward };
     }).sort((a, b) => b.grossPerDay * (1 - b.fee / 100) - a.grossPerDay * (1 - a.fee / 100));
     // the newest release of every miner the cards were measured with (a build not released yet links to the releases);
@@ -551,7 +557,7 @@ function coinRouter(coin, redis) {
         : (/\/releases\/tag\//.test(c.source || '') ? c.source : null) }))
       .sort((a, b) => (b.miner === 'suprminer') - (a.miner === 'suprminer') || a.miner.localeCompare(b.miner));
     const minerRelease = minerReleases.find(r => r.miner === 'suprminer') || minerReleases[0] || null;
-    return { models, K, tip, net, reward, project, feesPerBlock, minerReward, pools, cards, d1, minerRelease, minerReleases, netWindow: WIN };
+    return { models, K, tip, combined, minH, net, reward, project, feesPerBlock, minerReward, pools, cards, d1, minerRelease, minerReleases, netWindow: WIN };
   };
 
   // market: price from the exchange (via the price feed), market cap, what mining earns in dollars
@@ -584,13 +590,14 @@ function coinRouter(coin, redis) {
     // the network measured over each window the page can switch to (the default is miningModel's 3 hours)
     const WINDOWS = [['1h', 3600], ['3h', 3 * 3600], ['6h', 6 * 3600], ['12h', 12 * 3600], ['24h', 86400]];
     const K = (coin.models || []).length;
-    const [mm, mtrend, ...wstats] = await Promise.all([miningModel(), D.modelSeries('7d', K),
-      ...WINDOWS.map(([, secs]) => D.modelStats(secs, K))]);
+    const mm = await miningModel();
+    const [mtrend, ...wstats] = await Promise.all([D.modelSeries('7d', K, mm.minH),
+      ...WINDOWS.map(([, secs]) => D.modelStats(secs, K, mm.minH))]);
     const { models, tip, net, reward, project, feesPerBlock, minerReward, pools, cards, minerRelease, minerReleases } = mm;
     const windows = WINDOWS.map(([id, secs], wi) => {
-      const wn = CALC.network(models, wstats[wi], secs);
+      const wn = CALC.network(models, wstats[wi], CALC.span(wstats[wi], secs, mm.combined));
       return { id, secs, net: wn.map(n => ({ hashrate: n.hashrate, blocksPerDay: n.blocksPerDay, blockTime: n.blockTime })),
-        parts: cards.map(c => CALC.parts(c.rates, wn)) };
+        parts: cards.map(c => CALC.parts(c.calcRates, wn)) };
     });
     const defWindow = WINDOWS.findIndex(([, secs]) => secs === mm.netWindow);
     const priceRaw = res.locals.price ? JSON.stringify(res.locals.price) : null;
@@ -611,7 +618,7 @@ function coinRouter(coin, redis) {
       let sum = 0, ok = false;
       models.forEach((m, k) => {
         const h = mtrend.slots[k].hashrate[i], n = mtrend.slots[k].blocks[i];
-        if (h > 0 && n) { sum += (n * 86400 / mtrend.bucket) * c.rates[m.id] / h; ok = true; }
+        if (h > 0 && n) { sum += (n * 86400 / mtrend.bucket) * c.calcRates[m.id] / h; ok = true; }
       });
       return ok ? sum * minerReward : null;
     };
@@ -627,7 +634,7 @@ function coinRouter(coin, redis) {
     const price = priceRaw ? JSON.parse(priceRaw) : null;
     render(res, 'calculator', `${coin.name} Mining Calculator – coins per GPU, pool fees and power cost`, {
       desc: `${coin.name} mining calculator: expected ${coin.symbol} per day for every benchmarked GPU on each pool, after fees, with power cost and break-even price, from the live network hashrate of each model.`,
-      tip, net, cards, pools, minerReward, reward, project, feesPerBlock, trend, price, defaultPower: 0.30, minerRelease, minerReleases, trendDays: TREND_DAYS,
+      tip, net, cards, pools, minerReward, reward, project, feesPerBlock, trend, price, combined: mm.combined, defaultPower: 0.30, minerRelease, minerReleases, trendDays: TREND_DAYS,
       windows, defWindow, trendIdx: trendCards.map(c => cards.indexOf(c)),
       calcData: { models: models.map(m => ({ id: m.id, name: m.name })), net: net.map(n => ({ id: n.id, hashrate: n.hashrate, blocksPerDay: n.blocksPerDay, growth: n.growth })),
         minerReward, pools: pools.map(p => ({ name: p.name, fee: p.fee })), price: price && price.usd ? price.usd : null,

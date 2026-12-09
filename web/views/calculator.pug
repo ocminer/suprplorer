@@ -54,7 +54,7 @@ block content
     each n, k in net
       - var h = F.hashrate(n.hashrate)
       .stat(data-net=k)
-        .stat-label #{n.name} network
+        .stat-label #{combined ? 'Network, ' + n.name + ' blocks' : n.name + ' network'}
         .stat-value
           span(data-f='nv')= h.value
           span.unit(data-f='nu')= h.unit
@@ -101,10 +101,13 @@ block content
         thead
           tr
             th GPU
-            each m in coin.models
-              th.num(title='Evaluated attempts per second on ' + m.name + ' blocks')
-                i.dot(style='--c:' + m.color)
-                |  #{m.name}
+            if combined
+              th.num(title='Since block ' + F.num(coin.combinedFrom) + ' every attempt runs on both models: 1 / (1 / Kepler + 1 / TESS). Below: the published rate on each model.') Hashrate
+            else
+              each m in coin.models
+                th.num(title='Evaluated attempts per second on ' + m.name + ' blocks')
+                  i.dot(style='--c:' + m.color)
+                  |  #{m.name}
             th.num #{sym}/day
             th.num.ghost-h(title='Average a day over the chosen period if the network keeps growing as in the last 24 hours') On trend
             th.num.hide-sm #{sym}/kWh
@@ -130,8 +133,13 @@ block content
                   |
                   |
                   a.ext(href=c.source, rel='noopener nofollow ugc', target='_blank', title=(c.upcoming ? c.miner + ' releases (' + c.version + ' not released yet)' : 'Release notes of ' + c.miner + ' ' + c.version) + ', measured ' + c.date) ↗
-              each m in coin.models
-                td.num= rate(c.rates[m.id])
+              if combined
+                td.num
+                  b= rate(c.combinedRate)
+                  .dim(style='font-size:12px', title='Published rate on ' + coin.models.map(m => m.name).join(' / '))= coin.models.map(m => rate(c.rates[m.id])).join(' / ')
+              else
+                each m in coin.models
+                  td.num= rate(c.rates[m.id])
               td.num: b(data-f='day')= fmtC(day)
               td.num.ghost(data-f='trend')= fmtC(tf(c) * keepOf(c))
               td.num.hide-sm(data-f='kwh')= fmtC(day / kwh(c))
@@ -201,6 +209,9 @@ block content
     .panel-head
       h2 How the calculator works
     .panel-body.prose
-      p #{coin.name} alternates its models by block height, and a card runs at a very different speed on each, so a single hashrate number would mislead. For every model the calculator takes the network hashrate and the number of blocks a day over the window you choose (3 hours by default: the hashrate climbs fast, so a day average overstates today's yield, while an hour swings with luck), and the card's own rate on that model. The card's expected blocks a day on a model are that model's blocks a day times the card's share of that model's hashrate; the sum over the models, times the miner reward of #{F.num(minerReward, 2)} #{sym}, is the yield.
+      if combined
+        p Since block #{F.num(coin.combinedFrom)} (#{coin.name} 1.1.0) every attempt is evaluated on both models and one hash over both results decides it, so every block costs the same attempt. The cost of an attempt is the sum of its cost on each model, so a card's rate on the new rule is 1 / (1 / Kepler rate + 1 / TESS rate). The Hashrate column shows it, with the miners' published rates per model below until they publish rates on the new rule; the yield uses the combined rate and only blocks from #{F.num(coin.combinedFrom)} on, so right after the upgrade short windows hold few blocks. Blocks still train Kepler on even heights and TESS on odd heights, which is why the network is shown for each.
+      else
+        p #{coin.name} alternates its models by block height, and a card runs at a very different speed on each, so a single hashrate number would mislead. For every model the calculator takes the network hashrate and the number of blocks a day over the window you choose (3 hours by default: the hashrate climbs fast, so a day average overstates today's yield, while an hour swings with luck), and the card's own rate on that model. The card's expected blocks a day on a model are that model's blocks a day times the card's share of that model's hashrate; the sum over the models, times the miner reward of #{F.num(minerReward, 2)} #{sym}, is the yield.
       p These are expectations: on a pool the payouts follow them closely, solo the time between blocks varies a lot.
       p The network keeps growing, so today's figure only holds for today. The grey figures assume that each model's network hashrate keeps growing in a straight line at the pace of the last 24 hours (now #{net.map(n => n.name + ' ' + pct(n.growth)).join(', ')} of today's hashrate a day) and give the average yield a day over the chosen period: a card's share of the network falls as the network grows. A straight line, not compound growth, and a shrinking network is not assumed, so the grey figure is never above today's. It is a projection of the recent trend, not a forecast of what miners will do.

@@ -31,6 +31,7 @@
     }
   ],
   "genesisReward": "2000000000",
+  "combinedFrom": 30420,
   "halving": 450000,
   "initialReward": "2000000000",
   "finality": 60,

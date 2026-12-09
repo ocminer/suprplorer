@@ -76,4 +76,20 @@ function trendFactor(growth, days) {
   return x > 1e-9 ? Math.log1p(x) / x : 1;
 }
 
-module.exports = { family, loadBenchmarks, parts, trendFactor, network, blocksPerDay };
+// combined ticket (NEB 1.1.0, spec/combined-ticket.md): from its height every attempt is evaluated on every model,
+// and its cost is the sum of the costs on each model, so a card's rate is 1 / (1 / r_1 + ... + 1 / r_K). Every
+// block then needs that one attempt, whichever model it trains, so the card's rate counts on every block.
+function combinedRate(rates, models) {
+  const inv = models.reduce((s, m) => s + 1 / Number(rates[m]), 0);
+  return inv > 0 ? 1 / inv : 0;
+}
+const calcRates = (rates, models, combined) => {
+  if (!combined) return rates;
+  const c = combinedRate(rates, models);
+  return Object.fromEntries(models.map(m => [m, c]));
+};
+
+// seconds a window covers: all of it, or only the part after the combined-ticket height
+const span = (stats, secs, combined) => (combined ? Math.max(60, Math.min(secs, stats.reduce((s, x) => s + (x.seconds || 0), 0))) : secs);
+
+module.exports = { family, loadBenchmarks, parts, trendFactor, network, blocksPerDay, combinedRate, calcRates, span };

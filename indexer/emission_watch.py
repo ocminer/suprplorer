@@ -44,6 +44,9 @@ TARGET = int(E.get("BLOCK_TIME", "60"))
 LIMITS = {"rate_1h": float(E.get("EMISSION_1H_MAX", "1.5")), "rate_6h": float(E.get("EMISSION_6H_MAX", "1.25")),
           "dominance": float(E.get("POOL_MAX_SHARE", "0.51"))}
 POOL_WINDOW = int(E.get("POOL_WINDOW", "360"))
+# from this height (NEB 1.1.0, spec/combined-ticket.md section 11) the witness is LE32(height) || state hash of the
+# parent (32 bytes) || the pool's free part; the fingerprint looks at the free part only
+COMBINED_FROM = int(E.get("COMBINED_FROM", "30420"))
 FP_MIN = int(E.get("FINGERPRINT_MIN", "2"))
 FP_TRAIN, FP_LEARN = 300, 50       # blocks a fingerprint is learned from, and the least it needs
 FP_UNLABELLED = 100                # unlabelled miners get one from this many blocks on
@@ -104,13 +107,15 @@ def fingerprints(cur):
     hist, bad, watched = collections.defaultdict(list), collections.defaultdict(list), set()
     for h, who, labelled, w in rows:
         w = bytes(w)
-        train = hist[who][-FP_TRAIN:]
+        if h >= COMBINED_FROM:  # pools rewrote their coinbase code for the fork: learn each fingerprint anew
+            w = w[:4] + w[36:]
+        train = hist[who, h >= COMBINED_FROM][-FP_TRAIN:]
         if h >= start and len(train) >= (FP_LEARN if labelled else FP_UNLABELLED):
             watched.add(who)
             why = breaks(fingerprint(train), w)
             if why:
                 bad[who].append((h, why))
-        hist[who].append(w)
+        hist[who, h >= COMBINED_FROM].append(w)
     return bad, watched
 
 
