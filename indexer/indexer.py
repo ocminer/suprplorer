@@ -97,6 +97,10 @@ class Indexer:
                 if stmt:
                     cur.execute(stmt)
             cur.execute("INSERT IGNORE INTO meta VALUES ('schema_version','1')")
+            cur.execute("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() "
+                        "AND table_name='blocks' AND column_name='late_shift'")
+            if not cur.fetchone()[0]:  # NEB 1.2.0 late rule: how often the target of the block was doubled
+                cur.execute("ALTER TABLE blocks ADD COLUMN late_shift TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER difficulty")
         self.db.commit()
 
     def our_tip(self, cur):
@@ -322,14 +326,20 @@ class Indexer:
         if self.genesis_target is None:
             cur.execute("SELECT bits FROM blocks WHERE height=0")
             self.genesis_target = nc.bits_to_target(cur.fetchone()[0])
+        # late rule (NEB 1.2.0): the proof was checked against the target of bits doubled `shift` times, and the
+        # work (difficulty, chainwork) of the block is that of this target
+        shift = 0
+        if height >= nc.LATE_FROM:
+            cur.execute("SELECT MAX(time) FROM blocks WHERE height BETWEEN %s AND %s", (max(0, height - 11), height - 1))
+            shift = nc.late_shift(height, blk.time, cur.fetchone()[0])
         cur.execute(
             "INSERT INTO blocks (height, hash, parent, version, time, bits, nonce, body_root, size, tx_count, "
-            "share_count, difficulty, chainwork, reward, fees, coinbase_out, destroyed, volume, miner_address_id, "
+            "share_count, difficulty, late_shift, chainwork, reward, fees, coinbase_out, destroyed, volume, miner_address_id, "
             "coinbase_witness, supply, utxo_count, address_count) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             (height, blk.id, blk.parent, blk.version, blk.time, blk.bits, blk.nonce, blk.body_root, len(blk.raw),
-             len(blk.txs), len(blk.shares), self.genesis_target / nc.bits_to_target(blk.bits),
-             str(chainwork_prev + nc.work_of(blk.bits)), subsidy, fees_total, coinbase_out, destroyed, volume,
+             len(blk.txs), len(blk.shares), self.genesis_target / nc.bits_to_target(blk.bits) / 2 ** shift, shift,
+             str(chainwork_prev + nc.work_of(blk.bits, shift)), subsidy, fees_total, coinbase_out, destroyed, volume,
              miner_aid, blk.txs[0].inputs[0].witness, supply, utxo_count, addr_prev + len(new_ids)))
         return len(blk.txs)
 

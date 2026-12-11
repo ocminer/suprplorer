@@ -14,6 +14,9 @@ COINBASE_PREV = b"\x00" * 32
 COINBASE_INDEX = 0xFFFFFFFF
 LOCK_SINGLE = 1
 LOCK_MULTISIG = 2
+LOCK_KEY = 3      # from PQ_FROM: key lock, spent by SLH-DSA or Ed25519 + ML-DSA-65 (spec/pq-locks.md)
+PQ_FROM = 41940   # main network: key locks and the late rule (spec/node.md section 6.2) start here
+LATE_FROM = 41940
 
 
 def H(tag: bytes, *parts: bytes) -> bytes:
@@ -52,8 +55,17 @@ def bits_to_target(bits: int) -> int:
     return (bits & 0xFFFFFF) << (bits >> 24)
 
 
-def work_of(bits: int) -> int:
-    return (1 << 256) // (bits_to_target(bits) + 1)
+def work_of(bits: int, shift: int = 0) -> int:
+    return (1 << 256) // (min(bits_to_target(bits) << shift, (1 << 256) - 1) + 1)
+
+
+def late_shift(height: int, time: int, newest: int | None) -> int:
+    """Late rule (spec/node.md 6.2): a block dated 900 s or more after the newest of the last 11 block times meets
+    its bits' target doubled, once more every 120 s, at most 5 times."""
+    if height < LATE_FROM or newest is None:
+        return 0
+    late = time - newest
+    return 0 if late < 900 else min(5, 1 + (late - 900) // 120)
 
 
 # ---------------------------------------------------------------- bech32m
@@ -122,14 +134,18 @@ def decode_address(addr: str, hrp: str = "neb") -> bytes | None:
         if bits >= 8:
             bits -= 8
             out.append((acc >> bits) & 0xFF)
-    if bits >= 5 or (acc & ((1 << bits) - 1)) or len(out) != 32:
+    if bits >= 5 or (acc & ((1 << bits) - 1)):
         return None
-    return bytes(out)
+    if len(out) == 33 and out[0] == LOCK_KEY:  # a key lock address: its lock data
+        return bytes(out[1:])
+    return bytes(out) if len(out) == 32 else None
 
 
 def lock_display(lock_type: int, lock_data: bytes) -> str:
     if lock_type == LOCK_SINGLE:
         return bech32m_address(lock_data)
+    if lock_type == LOCK_KEY:  # 0x03 || lock data: 63 characters (spec/pq-locks.md section 8)
+        return bech32m_address(b"\x03" + lock_data)
     return "multisig:" + lock_data.hex()
 
 

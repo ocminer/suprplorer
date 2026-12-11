@@ -407,7 +407,7 @@ class UtxoMysqlAdapter {
       shares: Number(b.share_count), difficulty: Number(b.difficulty), bits: Number(b.bits).toString(16).padStart(8, '0'),
       nonce: Number(b.nonce), bodyRoot: hex(b.body_root), chainwork: String(b.chainwork), reward: b.reward, fees: b.fees,
       coinbaseOut: b.coinbase_out, destroyed: b.destroyed, volume: b.volume, supply: b.supply, miner: miner ? miner.address : null,
-      coinbaseWitness: hex(b.coinbase_witness), version: Number(b.version),
+      coinbaseWitness: hex(b.coinbase_witness), version: Number(b.version), lateShift: Number(b.late_shift || 0),
     };
   }
 

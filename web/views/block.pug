@@ -28,7 +28,10 @@ block content
       dt Mined
       dd #{F.utc(b.time)} (#[+age(b.time)])
       dt Difficulty
-      dd= F.num(b.difficulty, 4)
+      dd
+        | #{F.num(b.difficulty, 4)}
+        if b.lateShift
+          span.dim(title='Late rule (NEB 1.2.0): a block dated 900 s or more after the newest of the last 11 block times meets an easier target, its bits doubled once and again every 120 s, at most 5 times')  late block, target eased #{2 ** b.lateShift}×
       dt Training shares listed
       dd
         = F.num(b.shares)

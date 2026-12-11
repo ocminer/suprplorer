@@ -66,7 +66,7 @@ block content
       dt Public key
       dd.mono= a.pubkey || 'Not revealed yet. The key appears with the first spend from this address.'
       dt Address type
-      dd= a.lockType === 1 ? 'Single key (Ed25519)' : 'Multisig'
+      dd= a.lockType === 1 ? 'Single key (Ed25519)' : a.lockType === 3 ? 'Key lock (post-quantum: SLH-DSA, or Ed25519 + ML-DSA-65)' : 'Multisig'
     .table-scroll
       table.t
         thead

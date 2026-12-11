@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS blocks (
   size          INT UNSIGNED NOT NULL,
   tx_count      INT UNSIGNED NOT NULL,
   share_count   SMALLINT UNSIGNED NOT NULL,
-  difficulty    DOUBLE NOT NULL,              -- genesis target / target
+  difficulty    DOUBLE NOT NULL,              -- genesis target / target (the eased target of a late block)
+  late_shift    TINYINT UNSIGNED NOT NULL DEFAULT 0, -- late rule (NEB 1.2.0): times the target of bits was doubled
   chainwork     VARCHAR(80) NOT NULL,         -- decimal string, can exceed DECIMAL(65)
   reward        BIGINT UNSIGNED NOT NULL,     -- subsidy of the height (genesis: whole coinbase)
   fees          BIGINT UNSIGNED NOT NULL,
