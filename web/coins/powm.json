@@ -17,7 +17,14 @@
     "on GitHub": "https://github.com/powmachina/powmachina",
     "website": "https://powmachina.com"
   },
-  "pages": ["blocks", "activity", "mining", "sharepool", "emission", "richlist"],
+  "pages": [
+    "blocks",
+    "activity",
+    "mining",
+    "sharepool",
+    "emission",
+    "richlist"
+  ],
   "lanes": [
     {
       "id": "c",
@@ -50,5 +57,6 @@
     "payoutInterval": 2880
   },
   "finality": 80,
-  "maturity": 400
+  "maturity": 400,
+  "pool": "https://powm.suprnova.cc"
 }

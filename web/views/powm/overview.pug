@@ -57,4 +57,4 @@ block content
           p Blocks come from two lanes with their own difficulty: lane C is mined on CPUs (RandomX with the #{coin.fullName} salt), lane G on GPUs. Each lane targets one block a minute, so the chain makes a block every #{coin.blockTime} seconds and neither kind of hardware can take more than half of them.
         div
           h2 The Sharepool
-          p A block does not pay the miner who found it. Its reward goes into a pot, and every share a block settles is credited from that pot to the miner's own address. Credits are paid out by a later block, so even a small miner is paid steadily. See who mines on the #[a(href=coin.base + '/sharepool') Sharepool page].
+          p A block does not pay the miner who found it. Its reward goes into a pot, and every share a block settles is credited from that pot to the miner's own address. Credits are paid out by a later block, so even a small miner is paid steadily. See who mines on the #[a(href=coin.base + '/sharepool') Sharepool page]. Want to mine #{coin.symbol}? The #[a(href=coin.pool, rel='noopener') Suprnova #{coin.fullName} pool] at #{coin.pool.replace(/^https:\/\//, '')} takes CPUs and GPUs.

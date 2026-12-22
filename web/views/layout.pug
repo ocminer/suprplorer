@@ -124,7 +124,10 @@ html(lang='en')
                 a(href=c.base + '/')= c.name + ' explorer'
           nav(aria-label='Mining')
             h2 Mine with Suprnova
-            a(href=site.pool, rel='noopener') NEB pool at neb.suprnova.cc
+            if coin && coin.pool
+              a(href=coin.pool, rel='noopener') #{coin.symbol} pool at #{coin.pool.replace(/^https:\/\//, '')}
+            else
+              a(href=site.pool, rel='noopener') NEB pool at neb.suprnova.cc
             a(href=site.suprnova, rel='noopener') All Suprnova pools
           nav(aria-label='Chains')
             h2 Chains

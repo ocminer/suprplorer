@@ -9,6 +9,8 @@ block content
     h1 Mining
       span.sub Two lanes with their own difficulty: CPUs and GPUs each mine half of the blocks.
     +range(range, coin.base + '/mining')
+  if coin.pool
+    p.lede(style='margin:-8px 0 18px') Want to mine #{coin.symbol}? The #[a(href=coin.pool, rel='noopener') Suprnova #{coin.fullName} pool] at #{coin.pool.replace(/^https:\/\//, '')} takes both lanes.
   .model-grid
     each l, i in coin.lanes
       - var ls = lanes[i], lh = F.hashrate(ls.hashrate), lt = laneTips[i]

@@ -1,5 +1,18 @@
 {
   "$comment": "Public address labels for PowMachina (POWM). To add your pool, open a pull request; see CONTRIBUTING.md.",
   "coin": "powm",
-  "labels": []
+  "labels": [
+    {
+      "address": "powm1q2jemszp9r0gv6tjunjs8avnfaay3qyxdfgghupyf92m0rtqvr5wqxwh3uu",
+      "name": "Suprnova",
+      "category": "pool",
+      "url": "https://powm.suprnova.cc"
+    },
+    {
+      "address": "powm1qln9ym2u6sjklc87mazzsu62vp64zssarhyltpu78usjj7pgcelds3rcq3e",
+      "name": "AriaPool",
+      "category": "pool",
+      "url": "https://pool.ariabrain.com/powm.html"
+    }
+  ]
 }
