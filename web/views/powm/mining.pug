@@ -1,0 +1,119 @@
+extends ../layout
+block content
+  - var rate = v => { var h = F.hashrate(v); return h.value + ' ' + h.unit; }
+  - var span = range === 'all' ? 'all time' : range
+  - var X = mseries.x
+  - var bucketLabel = mseries.bucket >= 3600 ? 'per ' + (mseries.bucket / 3600) + ' hours' : 'per ' + (mseries.bucket / 60) + ' minutes'
+  - var dec = coin.decimals
+  .page-head
+    h1 Mining
+      span.sub Two lanes with their own difficulty: CPUs and GPUs each mine half of the blocks.
+    +range(range, coin.base + '/mining')
+  .model-grid
+    each l, i in coin.lanes
+      - var ls = lanes[i], lh = F.hashrate(ls.hashrate), lt = laneTips[i]
+      section.panel.model-card(style='--c:' + l.color)
+        .model-top
+          span.model-name
+            i.dot(style='--c:' + l.color)
+            | #{l.name}, #{l.hardware}
+          span.dim(style='flex-basis:100%')= l.about
+        .model-stats
+          div
+            .stat-label Hashrate
+            .model-value #{lh.value}
+              span.unit= lh.unit
+          div
+            .stat-label Block time
+            .model-value= ls.blockTime ? F.duration(ls.blockTime) : '–'
+          div
+            .stat-label Share of blocks
+            .model-value= (ls.timeShare * 100).toFixed(1) + '%'
+        .meter(title='Share of the blocks mined on ' + l.name): i(style='width:' + (ls.timeShare * 100).toFixed(1) + '%')
+        .stat-sub #{F.num(ls.blocks)} blocks over #{span}, target one a minute. Difficulty now #{lt ? F.compact(lt.difficulty, 2) : '–'}#{lt ? ', latest block #' + F.num(lt.height) : ''}.
+  .stats.section
+    +stat('Blocks, ' + span, F.num(act.blocks), null, 'Latest <a href="' + coin.base + '/block/' + tip.hash + '">#' + F.num(tip.height) + '</a>')
+    +stat('Block time', act.blockTime ? F.duration(act.blockTime) : '–', null, 'Both lanes together, target ' + coin.blockTime + 's')
+    +stat('Miners paid', F.num(act.miners), null, 'Addresses with a settled share; ' + F.num(act.closers) + ' closed a block')
+    +stat('Credited to miners', F.compact(F.coins(act.credited, dec), 2), coin.symbol, F.compact(act.units, 2) + ' share units settled')
+    if fin
+      +stat('Finality', fin.depth + ' blocks', null, 'More than 2/3 of the miners of the last ' + F.num(fin.window) + ' blocks; ' + F.num(fin.active) + ' finality keys active')
+    if info
+      - var rel = Object.entries(info.peer_releases || {}).filter(e => e[0]).sort((a, b) => b[1] - a[1])
+      +stat('Our node', info.peers + ' peers', null, rel.length ? 'Of ' + rel.reduce((s, e) => s + e[1], 0) + ' nodes it knows with a version, ' + rel[0][1] + ' run ' + rel[0][0] : null)
+  .grid-2.section
+    each l, i in coin.lanes
+      section.panel.chart-card
+        +chartHead(l.name + ' hashrate', rate(lanes[i].hashrate), null, l.hardware + ', average over ' + span + '; ' + bucketLabel)
+        .panel-body
+          +chart('m-hash-' + l.id, X, mseries.slots[i].hashrate, { format: 'hashrate', color: l.color })
+        +chartFoot(mseries.slots[i].hashrate, rate)
+    each l, i in coin.lanes
+      section.panel.chart-card
+        +chartHead(l.name + ' difficulty', laneTips[i] ? F.compact(laneTips[i].difficulty, 2) : '–', null, 'Now; mean ' + bucketLabel)
+        .panel-body
+          +chart('m-diff-' + l.id, X, mseries.slots[i].difficulty, { format: 'compact', color: l.color })
+        +chartFoot(mseries.slots[i].difficulty, v => F.compact(v, 2))
+    section.panel.chart-card
+      +chartHead('Block time per lane', null, null, 'Mean seconds per block of each lane, ' + bucketLabel + '; target 60s a lane')
+      .panel-body
+        +chart('m-lane-time', X, null, { format: 'seconds', zero: true, lines: coin.lanes.map((l, i) => ({ label: l.name, color: l.color, y: mseries.slots[i].blockTime })) })
+      .legend
+        each l, i in coin.lanes
+          span
+            i.dot(style='--c:' + l.color)
+            | #{l.name}
+            b= lanes[i].blockTime ? F.duration(lanes[i].blockTime) : '–'
+    section.panel.chart-card
+      +chartHead('Blocks per lane', F.num(act.blocks), null, 'Blocks of each lane ' + bucketLabel + '; no lane may take more than two in a row')
+      .panel-body
+        +chart('m-lane-blocks', X, null, { format: 'int', zero: true, stack: coin.lanes.map((l, i) => ({ label: l.name, color: l.color, y: mseries.slots[i].blocks })) })
+      .legend
+        each l, i in coin.lanes
+          span
+            i.dot(style='--c:' + l.color)
+            | #{l.name}
+            b= F.num(lanes[i].blocks)
+  section.panel.section
+    .panel-head
+      div
+        h2 Who closes the blocks
+        .note The address of the share that met the block's target. It earns nothing extra for that: all shares are paid alike, see the #[a(href=coin.base + '/sharepool') Sharepool].
+      span.aside #{F.num(closersTotal)} blocks, #{span}
+    .table-scroll
+      table.t
+        thead
+          tr
+            th.rank #
+            th Miner
+            th.num Blocks closed
+            th.num Share
+            th.num.hide-sm(title='Credits for all its settled shares over the range') Credited
+            th.num Last block
+        tbody
+          each m, i in closers.slice(0, 30)
+            tr
+              td.rank= i + 1
+              td
+                if m.name
+                  a.tag(href=coin.base + '/address/' + m.address, style='--c:' + m.color)= m.name
+                  if m.addresses > 1
+                    span.dim.hide-sm(style='margin-left:8px')= m.addresses + ' addresses'
+                else
+                  +who(m.address, { a: 14, b: 6 })
+              td.num: a(href=coin.base + '/address/' + m.address + '/blocks')= F.num(m.blocks)
+              td.num
+                .share(style=m.color ? '--c:' + m.color : null)
+                  .bar: i(style='width:' + m.share.toFixed(1) + '%')
+                  span= m.share.toFixed(1) + '%'
+              td.num.hide-sm: +amount(m.earned, { nosym: true, max: 2 })
+              td.num
+                a(href=coin.base + '/block/' + m.last)= '#' + F.num(m.last)
+                .dim(style='font-size:12.5px'): +age(m.lastTime)
+          if !closers.length
+            tr: td.empty(colspan=6) No blocks in this range.
+  section.panel.section
+    .panel-head
+      h2 Latest blocks
+      a.aside(href=coin.base + '/blocks') All blocks
+    include block-table

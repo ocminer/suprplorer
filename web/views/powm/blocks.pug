@@ -1,0 +1,16 @@
+extends ../layout
+block content
+  .page-head
+    h1 Blocks
+      span.sub #{F.num(tip.height + 1)} blocks since genesis, one every #{coin.blockTime} seconds from two lanes
+  - var fin = coin.finality, mat = coin.maturity
+  - var nPending = Math.min(tip.height, fin - 1)
+  - var nFinal = Math.max(0, Math.min(tip.height + 1, mat - 1) - nPending)
+  .stats.four
+    +stat('Pending', F.num(nPending), null, 'The newest ' + (fin - 1) + ' blocks: not yet under the finality of the miners\' quorum')
+    +stat('Final', F.num(nFinal), null, fin + ' confirmations or more: the depth at which more than 2/3 of the last day\'s miners make a block final')
+    +stat('Spendable', F.num(Math.max(0, tip.height + 1 - nPending - nFinal)), null, 'Payouts can be spent after ' + mat + ' confirmations')
+    +stat('Tip', '#' + F.num(tip.height), null, '<span data-ts="' + tip.time + '">' + F.ago(tip.time) + '</span>')
+  section.panel.section
+    include block-table
+    +pager(pageNo, pages, coin.base + '/blocks')

@@ -2,7 +2,7 @@ extends layout
 block content
   .page-head
     div
-      h1= tx.coinbase ? 'Block reward transaction' : 'Transaction'
+      h1= tx.coinbase ? (coin.sharepool ? 'Coinbase transaction' : 'Block reward transaction') : 'Transaction'
       .title-hash
         span= tx.txid
         +copy(tx.txid)
@@ -28,8 +28,12 @@ block content
         if tx.coinbase
           li
             .left
-              div Block reward for block #{F.num(tx.height)}
-              .meta Newly created coins and fees
+              if coin.sharepool
+                div Sharepool, block #{F.num(tx.height)}
+                .meta The dev fee and the credits this block pays out
+              else
+                div Block reward for block #{F.num(tx.height)}
+                .meta Newly created coins and fees
             +amount(tx.totalOut)
         each i in tx.inputs
           li
@@ -68,3 +72,6 @@ block content
       dd: +amount(tx.totalOut)
       dt Size
       dd= F.num(tx.size) + ' bytes'
+      if tx.data
+        dt Data output
+        dd.mono.dim(title=tx.coinbase ? 'The coinbase commits to the witnesses of the block and to the credit state of the Sharepool' : 'An unspendable output that carries data and no coins')= tx.data

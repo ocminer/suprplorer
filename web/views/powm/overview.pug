@@ -1,0 +1,60 @@
+extends ../layout
+block content
+  - var rate = v => { var h = F.hashrate(v); return h.value + ' ' + h.unit; }
+  - var X = mseries.x
+  .page-head
+    h1 #{coin.fullName} explorer
+      span.sub= coin.tagline
+  form.hero-search(action=coin.base + '/search', method='get', role='search')
+    +searchIcon
+    label.sr-only(for='q-hero') Search the #{coin.fullName} chain
+    input#q-hero(name='q', placeholder='Block height or hash, transaction ID, address or pool name', autocomplete='off', spellcheck='false')
+    button(type='submit') Search
+  div(data-live=coin.base + '/?live=1')
+    include overview-live
+  .grid-2.section
+    each l, i in coin.lanes
+      - var h3 = act3h.lanes[i], h24 = act.lanes[i]
+      - var head = F.hashrate(h3.blocks ? h3.hashrate : h24.hashrate)
+      section.panel.chart-card
+        +chartHead(l.name + ' hashrate, ' + l.hardware, head.value, head.unit, (h3.blocks ? 'Last 3h average' : '24h average') + '; chart: last 24h, per 15 minutes')
+          .chart-aside 24h avg #[b= rate(h24.hashrate)]
+        .panel-body
+          +chart('c-hash-' + l.id, X, mseries.slots[i].hashrate, { format: 'hashrate', color: l.color })
+  section.panel.section
+    .panel-head
+      h2 Latest transfers
+      span.aside Payouts of the Sharepool not included
+    .table-scroll
+      table.t
+        thead
+          tr
+            th Transaction
+            th Age
+            th From
+            th.num.hide-sm Outputs
+            th.num Amount
+            th.num.hide-sm Fee
+        tbody
+          each t in transfers
+            tr
+              td: +hash(t.txid, coin.base + '/tx/' + t.txid, 10, 6)
+              td.muted: +age(t.time)
+              td: +who(t.from, { a: 10, b: 4 })
+              td.num.hide-sm= t.outs
+              td.num: +amount(t.amount)
+              td.num.hide-sm.muted: +amount(t.fee, { nosym: true, min: 0 })
+          if !transfers.length
+            tr: td.empty(colspan=6) No transfers yet.
+  section.panel.section
+    .panel-body
+      .about
+        div
+          h2 About the #{coin.fullName} block explorer
+          p This explorer indexes every #{coin.fullName} (#{coin.symbol}) block from our own full node as soon as it is found. Search any block height, block hash, transaction ID or address to see its full history, balance over time and unspent outputs.
+        div
+          h2 Two lanes
+          p Blocks come from two lanes with their own difficulty: lane C is mined on CPUs (RandomX with the #{coin.fullName} salt), lane G on GPUs. Each lane targets one block a minute, so the chain makes a block every #{coin.blockTime} seconds and neither kind of hardware can take more than half of them.
+        div
+          h2 The Sharepool
+          p A block does not pay the miner who found it. Its reward goes into a pot, and every share a block settles is credited from that pot to the miner's own address. Credits are paid out by a later block, so even a small miner is paid steadily. See who mines on the #[a(href=coin.base + '/sharepool') Sharepool page].

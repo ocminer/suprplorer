@@ -1,0 +1,91 @@
+extends ../layout
+block content
+  - var span = range === 'all' ? 'all time' : range
+  - var dec = coin.decimals, sym = coin.symbol
+  - var c = v => Number(v) / 10 ** dec
+  - var X = series.points.map(p => p.t)
+  - var pctOf = (a, b) => Number(b) > 0 ? 100 * Number(a) / Number(b) : 0
+  - var bucketLabel = series.bucket >= 7200 ? 'per ' + (series.bucket / 3600) + ' hours' : 'per hour'
+  - var ramp = tip.height < E.slowStart
+  - var paidMiners = Number(tot.paid), devPaid = Number(tot.dev), held = Number(tot.pending), issued = Number(tot.issued)
+  .page-head
+    h1 Emission
+      span.sub Coins issued against the #{coin.fullName} reward schedule, and where they are.
+    +range(range, coin.base + '/emission')
+  .stats
+    +stat('Issued', F.compact(c(tot.issued), 2), sym, 'Sum of all block rewards; the schedule allows ' + F.compact(c(scheduled), 2) + ' ' + sym + ' at this height')
+    +stat('In circulation', F.compact(c(tot.supply), 2), sym, pctOf(tot.supply, tot.issued).toFixed(1) + '% of the issued coins are in outputs')
+    +stat('Held by the Sharepool', F.compact(c(tot.pending), 2), sym, 'Pot ' + F.num(c(tot.pot), 2) + ' ' + sym + ' and credits not paid out yet')
+    +stat('Block reward', F.num(c(rNow), 4), sym, ramp ? 'Slow start: ' + (100 * (tip.height + 2) / E.slowStart).toFixed(1) + '% of ' + F.num(c(E.initialSubsidy), 0) + ' ' + sym + ', full at block ' + F.num(E.slowStart) : F.num(c(rNow - devNow), 4) + ' into the pot, ' + F.num(c(devNow), 4) + ' dev fee')
+    +stat('Issued, 24h', F.num(c(d1.issued), 0), sym, pctOf(d1.issued, sched24).toFixed(1) + '% of the schedule (' + F.num(c(sched24), 0) + ' ' + sym + '), ' + F.num(d1.blocks) + ' blocks')
+    +stat('No premine', '0', sym, 'The genesis has no coins; block one paid ' + F.num(c(E.initialSubsidy) / 100, 2) + ' ' + sym + ' instead of ' + F.num(c(E.initialSubsidy), 0))
+  section.panel.section
+    .panel-head
+      div
+        h2 Where the issued coins are
+        .note Every block reward goes into the Sharepool's pot first; the coinbases pay the dev fee and the miners' credits out of it.
+    .panel-body
+      .stack
+        i(style='--c:' + coin.accent + ';flex:' + Math.max(0.0001, paidMiners), title='Paid out to miners')
+        i(style='--c:#8e7cf8;flex:' + Math.max(0.0001, held), title='Held by the Sharepool')
+        i(style='--c:#5e6784;flex:' + Math.max(0.0001, devPaid), title='Dev fee')
+    .legend
+      span
+        i.dot(style='--c:' + coin.accent)
+        | Paid out to miners
+        b #{F.compact(paidMiners / 10 ** dec, 2)} #{sym} (#{pctOf(paidMiners, issued).toFixed(1)}%)
+      span
+        i.dot(style='--c:#8e7cf8')
+        | Held by the Sharepool
+        b #{F.compact(held / 10 ** dec, 2)} #{sym} (#{pctOf(held, issued).toFixed(1)}%)
+      span
+        i.dot(style='--c:#5e6784')
+        | Dev fee, #{E.devFeeBps / 100}% until block #{F.num(E.devFeeEnd)}
+        b #{F.compact(devPaid / 10 ** dec, 2)} #{sym} (#{pctOf(devPaid, issued).toFixed(1)}%)
+  .grid-2.section
+    section.panel.chart-card
+      +chartHead('Issued per hour', F.num(series.points.length ? series.points[series.points.length - 1].perHour / 10 ** dec : 0, 0), sym, 'Coins issued per hour, averaged ' + bucketLabel + '; dashed: the schedule at ' + coin.blockTime + 's blocks')
+      .panel-body
+        +chart('e-rate', X, null, { format: 'coins', zero: true, unit: sym + '/h', lines: [{ label: 'Issued', color: coin.accent, y: series.points.map(p => p.perHour / 10 ** dec), fill: true }, { label: 'Schedule', color: '#5e6784', dash: [5, 5], y: expected }] })
+      .legend
+        span
+          i.dot(style='--c:' + coin.accent)
+          | Issued
+        span
+          i.dot(style='--c:#5e6784')
+          | Schedule
+    section.panel.chart-card
+      +chartHead('Issued and in circulation', F.compact(c(tot.issued), 2), sym, 'Issued = in circulation + held by the Sharepool; dashed: the schedule by time since the launch')
+      .panel-body
+        +chart('e-supply', X, null, { format: 'coins', zero: true, unit: sym, lines: [{ label: 'Issued', color: '#8e7cf8', y: series.points.map(p => Number(p.supply + p.pending) / 10 ** dec) }, { label: 'In circulation', color: coin.accent, y: series.points.map(p => Number(p.supply) / 10 ** dec), fill: true }, { label: 'Schedule', color: '#5e6784', dash: [5, 5], y: sched }] })
+      .legend
+        span
+          i.dot(style='--c:#8e7cf8')
+          | Issued
+        span
+          i.dot(style='--c:' + coin.accent)
+          | In circulation
+        span
+          i.dot(style='--c:#5e6784')
+          | Schedule
+  section.panel.section
+    .panel-head
+      h2 What comes next
+    .table-scroll
+      table.t
+        thead
+          tr
+            th Event
+            th.num At block
+            th.num Blocks left
+            th.num Expected
+            th.hide-sm What changes
+        tbody
+          each m in milestones
+            tr
+              td: b= m.name
+              td.num= '#' + F.num(m.height)
+              td.num= m.left > 0 ? F.num(m.left) : 'reached'
+              td.num.muted= m.left > 0 ? F.utc(m.eta).slice(0, 10) : '–'
+              td.hide-sm.muted= m.note
+    .table-note About #{F.num(c(halvingSupply), 0)} #{sym} are issued through the halvings; after them every block pays #{F.num(c(E.tailSubsidy), 5)} #{sym} for good, so there is no hard cap. Dates assume #{coin.blockTime}-second blocks from now on.

@@ -1,0 +1,147 @@
+extends ../layout
+block content
+  - var rate = v => { var h = F.hashrate(v); return v ? h.value + ' ' + h.unit : '–'; }
+  - var span = range === 'all' ? 'all time' : range
+  - var dec = coin.decimals, sym = coin.symbol
+  - var c = v => Number(v) / 10 ** dec
+  - var X = series.x
+  - var bucketLabel = series.bucket >= 3600 ? 'per ' + (series.bucket / 3600) + ' hours' : 'per ' + (series.bucket / 60) + ' minutes'
+  - var owed = Number(tot.pending) - Number(tot.pot)
+  .page-head
+    h1 Sharepool
+      span.sub The chain pays every share itself: who mines #{coin.fullName}, what they were credited and what was paid out.
+    +range(range, coin.base + '/sharepool')
+  .stats
+    +stat('Miners, ' + span, F.num(sp.rows.length), null, 'Addresses with a settled share' + (sp.groups.length !== sp.rows.length ? ', ' + F.num(sp.groups.length) + ' owners with labels merged' : ''))
+    +stat('Credited, ' + span, F.compact(c(tot.credited), 2), sym, F.compact(tot.units, 2) + ' share units in ' + F.num(tot.blocks) + ' blocks')
+    +stat('Paid out, ' + span, F.compact(c(tot.paid), 2), sym, F.num(tot.payouts) + ' payouts in the coinbases')
+    +stat('Owed to miners', F.num(owed / 10 ** dec, 0), sym, 'Credits not paid out yet: below the threshold, or paid at most once a day')
+    +stat('Pot', F.num(c(tot.pot), 2), sym, 'About 16 blocks of reward at rest; every block adds ' + F.num(c(rewardNow - devNow), 4) + ' ' + sym)
+    +stat('Paid per share unit', F.num(c(tot.priceNow), 6), sym, 'The pot / ' + F.num(S.potDivisor) + '; a lane block is ' + F.num(S.sharesPerLaneBlock) + ' units of work')
+  section.panel.section.prose(style='padding:20px')
+    h2(style='font-size:16px;margin:0 0 10px') How miners are paid
+    p A block does not pay the miner who found it. Its reward, less the dev fee, goes into the pot together with the fees. Every block settles the shares miners found on the blocks below it, at most #{F.num(4 * 100 * coin.blockTime)} a block, and credits each share unit the pot divided by #{F.num(S.potDivisor)} to the address the miner chose. A share is a hash that met 1/#{F.num(S.sharesPerLaneBlock)} of the lane's block difficulty or more; a heavier share counts as several units.
+    p A credit is paid out by the coinbase of a later block once it reaches the miner's threshold (at least #{F.num(c(S.minPayout), 2)} #{sym}), at most once in #{F.num(S.payoutInterval)} blocks (a day) per address. So this page counts work from the chain itself: it needs no pool's own statistics.
+  .grid-main.section
+    section.panel
+      .panel-head
+        div
+          h2 Share units settled
+          .note Per #{stack && stack.bucket >= 3600 ? (stack.bucket / 3600) + ' hours' : stack ? (stack.bucket / 60) + ' minutes' : 'bucket'}, the largest miners and everyone else
+      .panel-body
+        if stack
+          +chart('s-stack', stack.x, null, { format: 'compact', zero: true, tall: true, stack: stack.series })
+        else
+          p.empty No shares in this range.
+      if stack
+        .legend
+          each sr in stack.series
+            span
+              i.dot(style='--c:' + sr.color)
+              | #{sr.label}
+    section.panel
+      .panel-head
+        h2 Part of the work
+        span.aside= span
+      +donut(donut, F.num(sp.rows.length), 'miners')
+      .table-note Mean of a miner's part of the settled shares on each lane. Each lane is half of the blocks.
+  section.panel.section
+    .panel-head
+      div
+        h2 Miners
+        .note Hashrate is the miner's part of a lane's settled share units times the lane's network hashrate over #{span}.
+      span.aside #{F.num(sp.groups.length)} #{sp.groups.length === 1 ? 'miner' : 'miners'}
+    .table-scroll
+      table.t
+        thead
+          tr
+            th.rank #
+            th Miner
+            th.num Work
+            each l in coin.lanes
+              th.num(title='Estimated hashrate on ' + l.name + ' (' + l.hardware + ')')
+                i.dot(style='--c:' + l.color)
+                |  #{l.hardware}
+            th.num.hide-sm(title='Shares found (a heavy share counts as several units)') Shares
+            th.num Credited
+            th.num.hide-sm Blocks closed
+            th.num.hide-sm Last share
+        tbody
+          each m, i in sp.groups.slice(0, 100)
+            tr
+              td.rank= i + 1
+              td
+                if m.name
+                  a.tag(href=coin.base + '/address/' + m.address, style='--c:' + m.color)= m.name
+                  if m.addresses > 1
+                    span.dim.hide-sm(style='margin-left:8px')= m.addresses + ' addresses'
+                else
+                  +who(m.address, { a: 14, b: 6 })
+              td.num
+                .share(style=m.color ? '--c:' + m.color : null)
+                  .bar: i(style='width:' + Math.min(100, m.share).toFixed(1) + '%')
+                  span= m.share.toFixed(m.share < 1 ? 2 : 1) + '%'
+              td.num(title=F.num(m.units[0]) + ' share units')= rate(m.hashrate[0])
+              td.num(title=F.num(m.units[1]) + ' share units')= rate(m.hashrate[1])
+              td.num.hide-sm.muted= F.num(m.shares)
+              td.num: +amount(m.credit, { nosym: true, max: 2 })
+              td.num.hide-sm
+                if m.closed
+                  a(href=coin.base + '/address/' + m.address + '/blocks')= F.num(m.closed)
+                else
+                  span.dim –
+              td.num.hide-sm: a.muted(href=coin.base + '/block/' + m.last)= '#' + F.num(m.last)
+          if !sp.groups.length
+            tr: td.empty(colspan=9) No shares in this range.
+    if sp.groups.length > 100
+      .table-note The 100 largest of #{F.num(sp.groups.length)} miners are shown.
+  .grid-2.section
+    section.panel.chart-card
+      +chartHead('Paid per share unit', F.num(c(tot.priceNow), 6), sym, 'Mean ' + bucketLabel + '. More shares in a block empty the pot faster, so the price falls')
+      .panel-body
+        +chart('s-price', X, series.price, { format: 'coins', color: coin.accent })
+      +chartFoot(series.price, v => F.num(v, 6))
+    section.panel.chart-card
+      +chartHead('Miners', F.num(sp.rows.length), null, 'Addresses with a settled share, ' + bucketLabel)
+      .panel-body
+        +chart('s-miners', X, series.miners, { format: 'int', zero: true, color: '#f2b84b' })
+      +chartFoot(series.miners, v => F.num(v))
+    section.panel.chart-card
+      +chartHead('Credited and paid out', null, null, sym + ' ' + bucketLabel)
+      .panel-body
+        +chart('s-flow', X, null, { format: 'coins', zero: true, lines: [{ label: 'Credited', color: coin.accent, y: series.credited }, { label: 'Paid out', color: '#4ade80', y: series.paid }] })
+      .legend
+        span
+          i.dot(style='--c:' + coin.accent)
+          | Credited
+          b #{F.compact(c(tot.credited), 2)} #{sym}
+        span
+          i.dot(style='--c:#4ade80')
+          | Paid out
+          b #{F.compact(c(tot.paid), 2)} #{sym}
+    section.panel.chart-card
+      +chartHead('Held by the Sharepool', F.compact(c(tot.pending), 2), sym, 'The pot and the credits not paid out yet, at the end of each bucket')
+      .panel-body
+        +chart('s-pending', X, series.pending, { format: 'coins', zero: true, color: '#8e7cf8' })
+      +chartFoot(series.pending, v => F.compact(v, 2))
+  section.panel.section
+    .panel-head
+      h2 Latest payouts
+      span.aside Largest of the newest coinbases
+    .table-scroll
+      table.t
+        thead
+          tr
+            th Block
+            th Age
+            th Paid to
+            th.num Amount
+        tbody
+          each p in payouts
+            tr
+              td.height: a(href=coin.base + '/block/' + p.hash + '#payouts')= F.num(p.height)
+              td.muted: +age(p.time)
+              td: +who(p.address, { a: 14, b: 6 })
+              td.num: +amount(p.amount)
+          if !payouts.length
+            tr: td.empty(colspan=4) No payouts yet.

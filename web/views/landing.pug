@@ -17,9 +17,18 @@ block content
             div
               dt Height
               dd= F.num(c.tip.height)
-            div
-              dt Hashrate, 3h
-              dd #{hr.value} #{hr.unit}
+            if c.coin.lanes && c.act.lanes
+              //- lanes run different algorithms: one figure per lane
+              each l, i in c.coin.lanes
+                - var la = c.act3h && c.act3h.lanes && c.act3h.lanes[i].blocks ? c.act3h.lanes[i] : c.act.lanes[i]
+                - var lh = F.hashrate(la.hashrate)
+                div
+                  dt #{l.hardware} hashrate, 3h
+                  dd #{lh.value} #{lh.unit}
+            else
+              div
+                dt Hashrate, 3h
+                dd #{hr.value} #{hr.unit}
             div
               dt Supply
               dd #{F.compact(F.coins(c.tip.supply, c.coin.decimals), 2)} #{c.coin.symbol}

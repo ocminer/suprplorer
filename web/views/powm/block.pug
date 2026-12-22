@@ -1,0 +1,166 @@
+extends ../layout
+block content
+  - var l = coin.lanes[b.lane] || coin.lanes[0]
+  - var dec = coin.decimals
+  .page-head
+    div
+      h1 Block #{F.num(b.height)}
+        if b.height > 0
+          span.tag(style='--c:' + l.color + ';font-size:14px;vertical-align:6px;margin-left:12px', title=l.about) #{l.name}, #{l.hardware}
+      .title-hash
+        span= b.hash
+        +copy(b.hash)
+    .stepper
+      a.btn(href=b.parent ? coin.base + '/block/' + b.parent : '#', aria-disabled=(b.parent ? null : 'true')) Previous
+      a.btn(href=b.next ? coin.base + '/block/' + b.next : '#', aria-disabled=(b.next ? null : 'true')) Next
+  if b.height === 0
+    section.panel.section.prose(style='padding:20px')
+      p The genesis of #{coin.fullName} is a header written into every node: it has no proof of work, no transactions and no reward. Mining starts with block 1.
+  .stats.four
+    +stat('Closed by', '', null)
+      .stat-value(style='margin-top:6px;font-size:18px')
+        if b.height === 0
+          span.muted Genesis
+        else
+          +who(b.miner, { a: 12, b: 6 })
+      if b.height > 0
+        .stat-sub Its own share counts #{F.num(b.ownUnits)} share units
+    +stat('Credited to miners', F.amount(b.credited, dec, 2, 4), coin.symbol, F.num(b.units) + ' share units of ' + F.num(b.shareMiners) + ' miners, ' + F.num(Number(b.price) / 10 ** dec, 6) + ' ' + coin.symbol + ' each')
+    +stat('Paid out', F.amount(b.payoutOut, dec, 2, 4), coin.symbol, F.num(b.payouts) + (b.payouts === 1 ? ' payout' : ' payouts') + ' in the coinbase' + (Number(b.devFee) > 0 ? ', and ' + F.amount(b.devFee, dec, 2, 4) + ' ' + coin.symbol + ' dev fee' : ''))
+    +stat('Confirmations', F.num(b.confirmations), null)
+      .stat-fin: +finality(b.confirmations)
+  section.panel.section
+    .panel-head
+      h2 Details
+    dl.kv
+      dt Mined
+      dd #{F.utc(b.time)} (#[+age(b.time)])
+      if b.height > 0
+        dt Lane
+        dd #{l.name}: #{l.about}
+      dt Difficulty
+      dd= F.num(b.difficulty, 2)
+      dt Block reward
+      dd
+        +amount(b.reward)
+        if b.height > 0
+          span.dim  into the pot#{Number(b.devFee) > 0 ? ', less ' + F.amount(b.devFee, dec, 2, 8) + ' ' + coin.symbol + ' dev fee' : ''}#{Number(b.fees) > 0 ? ', plus ' + F.amount(b.fees, dec, 0, 8) + ' ' + coin.symbol + ' fees' : ''}
+      dt Pot after this block
+      dd: +amount(b.pot)
+      dt Held by the Sharepool
+      dd
+        +amount(b.pending)
+        span.dim  pot and credits not paid out yet
+      if Number(b.returned) > 0
+        dt Returned to the pot
+        dd
+          +amount(b.returned)
+          span.dim  small credits of addresses that stopped mining
+      dt Shares settled
+      dd #{F.num(b.shares)} in the block's body, and the block itself
+      dt In circulation after this block
+      dd: +amount(b.supply)
+      dt Transfer volume
+      dd: +amount(b.volume)
+      dt Transactions
+      dd #{F.num(b.txs)}, #{F.bytes(b.size)} with the settlement
+      dt Bits
+      dd.mono= b.bits
+      dt Nonce
+      dd.mono= b.nonce
+      dt Merkle root
+      dd.mono= b.bodyRoot
+      dt Chain work
+      dd.mono= b.chainwork
+      if b.parent
+        dt Parent
+        dd: a.mono(href=coin.base + '/block/' + b.parent)= b.parent
+      if b.height > 0
+        dt Finality key
+        dd.mono.dim= /^0+$/.test(b.finalityKey) ? 'none' : b.finalityKey
+        dt Coinbase data
+        dd.mono.dim(title='The first 8 bytes are the block height, the rest is the miner\'s')= b.coinbaseWitness
+  if settled.length
+    section.panel.section#settled
+      .panel-head
+        div
+          h2 Shares settled
+          .note Every share unit is credited #{F.num(Number(b.price) / 10 ** dec, 6)} #{coin.symbol} from the pot, whoever closed the block. #{F.num(b.shareMiners)} miners#{b.shareMiners > settled.length ? ', the ' + settled.length + ' largest shown' : ''}.
+      .table-scroll
+        table.t
+          thead
+            tr
+              th.rank #
+              th Miner
+              each ln in coin.lanes
+                th.num(title='Share units on ' + ln.name)
+                  i.dot(style='--c:' + ln.color)
+                  |  #{ln.hardware} units
+              th.num.hide-sm Shares
+              th.num Part
+              th.num Credited
+          tbody
+            each m, i in settled
+              tr
+                td.rank= i + 1
+                td
+                  +who(m.address, { a: 12, b: 6 })
+                  if m.address === b.miner
+                    span.chip.accent(style='margin-left:8px') closed the block
+                td.num= m.units[0] ? F.num(m.units[0]) : '–'
+                td.num= m.units[1] ? F.num(m.units[1]) : '–'
+                td.num.hide-sm.muted= F.num(m.shares)
+                td.num.muted= (100 * m.total / (b.units || 1)).toFixed(1) + '%'
+                td.num: +amount(m.credit, { nosym: true })
+  if payouts.length
+    section.panel.section#payouts
+      .panel-head
+        div
+          h2 Payouts
+          .note Credits the coinbase of this block paid out: an address is paid once its credit reaches its threshold, at most once a day.
+        span.aside= F.num(b.payouts)
+      .table-scroll
+        table.t
+          thead
+            tr
+              th.rank #
+              th Address
+              th.num Amount
+          tbody
+            each p, i in payouts.slice(0, 100)
+              tr
+                td.rank= i + 1
+                td: +who(p.address, { a: 14, b: 6 })
+                td.num: +amount(p.amount)
+            if payouts.length > 100
+              tr: td.empty(colspan=3) #{F.num(payouts.length - 100)} more in the coinbase transaction below.
+  if txs.length
+    section.panel.section
+      .panel-head
+        h2 Transactions
+        span.aside= F.num(b.txs)
+      each t in txs
+        .txcard
+          div
+            +hash(t.txid, coin.base + '/tx/' + t.txid, 16, 8)
+            if t.coinbase
+              span.chip.accent(style='margin-left:10px') Coinbase: dev fee and payouts
+            each f in flagsOf(t.flags).slice(0, 3)
+              span.chip.hide-sm(style='margin-left:6px', title=f.desc)= f.name
+            .route(style='margin-top:6px')
+              if t.coinbase
+                span Sharepool
+              else
+                each i in t.inputs.slice(0, 2)
+                  +who(i.address, { a: 8, b: 4 })
+                if t.inputs.length > 2
+                  span +#{t.inputs.length - 2}
+              span.dim →
+              each o in t.outputs.slice(0, 3)
+                +who(o.address, { a: 8, b: 4 })
+              if t.outputs.length > 3
+                span +#{t.outputs.length - 3} more
+          .num
+            +amount(t.totalOut)
+            if !t.coinbase
+              .dim(style='font-size:12.5px') Fee #{F.amount(t.fee, coin.decimals, 0)}

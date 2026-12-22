@@ -64,9 +64,15 @@ html(lang='en')
                 b= '$' + (price.usd < 1 ? price.usd.toPrecision(3) : F.num(price.usd, 2))
                 if price.change24h != null
                   span(class=price.change24h >= 0 ? 'up' : 'down')= (price.change24h >= 0 ? '+' : '−') + Math.abs(price.change24h).toFixed(1) + '%'
-            a.pool-link(href=site.pool, rel='noopener', title='NEB mining pool by Suprnova')
-              span.hide-sm Mine #{coin ? coin.symbol : 'NEB'} at
-              |  Suprnova
+            //- a coin without a Suprnova pool of its own (coin.pool) links to the list of all pools
+            - var ownPool = !coin || coin.pool
+            a.pool-link(href=ownPool ? (coin && coin.pool || site.pool) : site.suprnova, rel='noopener', title=ownPool ? (coin ? coin.symbol : 'NEB') + ' mining pool by Suprnova' : 'Mining pools by Suprnova')
+              if ownPool
+                span.hide-sm Mine #{coin ? coin.symbol : 'NEB'} at
+                |  Suprnova
+              else
+                span.hide-sm Mining pools by
+                |  Suprnova
               svg(viewBox='0 0 12 12', width='10', height='10', aria-hidden='true'): path(d='M3.5 2.5h6v6M9.5 2.5 2.5 9.5', fill='none', stroke='currentColor', stroke-width='1.5')
       .bar
         .wrap
@@ -84,7 +90,9 @@ html(lang='en')
                 span.brand-by by Suprnova
           if coin
             nav.nav(aria-label='Main')
-              each item in [['', 'Overview', 'overview'], ['/blocks', 'Blocks', 'blocks'], ['/activity', 'Activity', 'activity'], ['/models', 'Models', 'models'], ['/mining', 'Mining', 'mining'], ['/pools', 'Pools', 'pools'], ['/calculator', 'Calculator', 'calculator'], ['/benchmarks', 'Benchmarks', 'benchmarks'], ['/market', 'Market', 'market'], ['/emission', 'Emission', 'emission'], ['/richlist', 'Rich list', 'richlist'], ['/peers', 'Peers', 'network']]
+              - var navAll = [['', 'Overview', 'overview'], ['/blocks', 'Blocks', 'blocks'], ['/activity', 'Activity', 'activity'], ['/models', 'Models', 'models'], ['/mining', 'Mining', 'mining'], ['/pools', 'Pools', 'pools'], ['/sharepool', 'Sharepool', 'sharepool'], ['/calculator', 'Calculator', 'calculator'], ['/benchmarks', 'Benchmarks', 'benchmarks'], ['/market', 'Market', 'market'], ['/emission', 'Emission', 'emission'], ['/richlist', 'Rich list', 'richlist'], ['/peers', 'Peers', 'network']]
+              //- a coin lists its pages in coin.pages; without the list it has every page but the Sharepool
+              each item in navAll.filter(n => !n[0] || (coin.pages ? coin.pages.includes(n[0].slice(1)) : n[0] !== '/sharepool'))
                 a(href=coin.base + item[0] + (item[0] ? '' : '/'), aria-current=(page === item[2] || (item[2] === 'blocks' && (page === 'block' || page === 'miner-blocks')) ? 'page' : null))= item[1]
             form.topsearch(action=coin.base + '/search', method='get', role='search')
               +searchIcon
@@ -108,17 +116,9 @@ html(lang='en')
             h2 Explorer
             if coin
               a(href=coin.base + '/') Overview
-              a(href=coin.base + '/blocks') Blocks
-              a(href=coin.base + '/activity') Activity
-              a(href=coin.base + '/models') Models
-              a(href=coin.base + '/mining') Mining
-              a(href=coin.base + '/pools') Mining pools
-              a(href=coin.base + '/calculator') Mining calculator
-              a(href=coin.base + '/benchmarks') Miner benchmarks
-              a(href=coin.base + '/market') Price and market
-              a(href=coin.base + '/emission') Emission
-              a(href=coin.base + '/richlist') Rich list
-              a(href=coin.base + '/peers') Peers
+              each item in [['blocks', 'Blocks'], ['activity', 'Activity'], ['models', 'Models'], ['mining', 'Mining'], ['pools', 'Mining pools'], ['sharepool', 'Sharepool'], ['calculator', 'Mining calculator'], ['benchmarks', 'Miner benchmarks'], ['market', 'Price and market'], ['emission', 'Emission'], ['richlist', 'Rich list'], ['peers', 'Peers']]
+                if coin.pages ? coin.pages.includes(item[0]) : item[0] !== 'sharepool'
+                  a(href=coin.base + '/' + item[0])= item[1]
             else
               each c in coins
                 a(href=c.base + '/')= c.name + ' explorer'

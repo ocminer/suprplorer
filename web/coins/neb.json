@@ -49,5 +49,6 @@
       "summary": "NEB far faster on heavy models since v1.9.87",
       "text": "Suprminer v1.9.87 (released 11 December, 23:13 UTC, shortly before the end of the test) mines NEB far faster on heavy and middle models than v1.9.86: +41 to +44 % on an RTX 5090 at 600 W and +54 to +56 % on an RTX 5080 at 400 W, measured by its author on the same recorded blocks; on light models it gains 0.5 to 2 %. A new model starts heavy and gets lighter block by block, so the gain over a day depends on how often the models change. NEB is unchanged from v1.9.87 to the latest release, v1.9.91. The test's Suprminer ran pre-release builds of this version from 11 December, 03:50 UTC (see the notes below the table)."
     }
-  ]
+  ],
+  "pool": "https://neb.suprnova.cc"
 }

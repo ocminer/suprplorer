@@ -1,0 +1,99 @@
+include ../mixins
+- var rate = v => { var h = F.hashrate(v); return h.value + ' ' + h.unit; }
+- var dec = coin.decimals
+.stats.four
+  +stat('Block height', F.num(tip.height), null, '<span data-ts="' + tip.time + '">' + F.ago(tip.time) + '</span>')
+  +stat('In circulation', F.compact(F.coins(tip.supply, dec), 2), coin.symbol, F.compact(F.coins(tot.pending, dec), 2) + ' ' + coin.symbol + ' more issued and held by the Sharepool')
+  each l, i in coin.lanes
+    - var h3 = act3h.lanes[i], h24 = act.lanes[i]
+    - var main = F.hashrate(h3.blocks ? h3.hashrate : h24.hashrate)
+    +stat(l.name + ' (' + l.hardware + '), ' + (h3.blocks ? '3h' : '24h'), main.value, main.unit, 'Difficulty ' + (laneTips[i] ? F.compact(laneTips[i].difficulty, 2) : '–') + ', ' + (h24.blockTime ? F.duration(h24.blockTime) : '–') + ' a block')
+      if h3.blocks && h24.hashrate
+        - var d3 = (h3.hashrate / h24.hashrate - 1) * 100
+        .stat-aside(title='3h average compared with the 24h average')
+          span Last 24h
+          b= rate(h24.hashrate)
+          if Math.abs(d3) >= 0.5
+            span(class=d3 > 0 ? 'up' : 'down')= (d3 > 0 ? '+' : '−') + Math.abs(d3).toFixed(Math.abs(d3) < 10 ? 1 : 0) + '%'
+  +stat('Block time, 24h', act.blockTime ? F.duration(act.blockTime) : '–', null, F.num(act.blocks) + ' blocks, target ' + coin.blockTime + 's')
+  +stat('Miners paid, 24h', F.num(act.miners), null, 'Addresses with a settled share; ' + F.num(act.closers) + ' of them closed a block')
+  +stat('Block reward', F.num(Number(rewardNow) / 10 ** dec, 4), coin.symbol, 'Into the pot; ' + F.num(Number(devNow) / 10 ** dec, 4) + ' ' + coin.symbol + ' dev fee')
+  +stat('Paid per share unit', F.num(Number(tot.priceNow) / 10 ** dec, 6), coin.symbol, 'Pot ' + F.num(Number(tot.pot) / 10 ** dec, 2) + ' ' + coin.symbol + ', ' + F.num(act.txs) + (act.txs === 1 ? ' transfer' : ' transfers') + ' in 24h')
+
+section.panel.section
+  .panel-head
+    h2 The last #{strip.length} blocks by lane
+    a.aside(href=coin.base + '/mining') Lanes
+  .lane-wrap
+    .lane(role='list')
+      each b, i in strip.slice().reverse()
+        - var l = coin.lanes[b.lane] || coin.lanes[0]
+        a(role='listitem', href=coin.base + '/block/' + b.hash, class=(i === strip.length - 1 ? 'newest' : null), style='--c:' + l.color, title='Block ' + b.height + ', ' + l.name + ' (' + l.hardware + '), ' + F.num(b.units) + ' share units of ' + b.shareMiners + ' miners, ' + F.ago(b.time), aria-label='Block ' + b.height)
+    .lane-axis
+      span #{F.ago(strip[strip.length - 1].time)}
+      span Newest: block #{F.num(strip[0].height)}
+  .legend
+    each l, i in coin.lanes
+      span
+        i.dot(style='--c:' + l.color)
+        | #{l.name}, #{l.hardware}
+        b= strip.filter(b => b.lane === i).length
+
+.grid-main.section
+  section.panel
+    .panel-head
+      h2 Latest blocks
+      a.aside(href=coin.base + '/blocks') All blocks
+    .table-scroll
+      table.t
+        thead
+          tr
+            th Block
+            th Age
+            th Lane
+            th Closed by
+            th.num.hide-sm(title='Miners whose shares this block settled and credited') Miners paid
+            th.num(title='Credits this block gave for the shares it settled') Credited
+        tbody
+          each b in blocks
+            - var l = coin.lanes[b.lane] || coin.lanes[0]
+            tr
+              td.height: a(href=coin.base + '/block/' + b.hash)= F.num(b.height)
+              td.muted
+                +age(b.time)
+                .fin-under: +finality(b.confirmations, { bare: true })
+              td
+                span.tag(style='--c:' + l.color)= l.hardware
+              td
+                if b.miner
+                  +who(b.miner, { a: 8, b: 4 })
+                else
+                  span.dim Genesis
+              td.num.hide-sm= F.num(b.shareMiners)
+              td.num: +amount(b.credited, { nosym: true, max: 2 })
+  section.panel
+    .panel-head
+      h2 Miners, last 24h
+      a.aside(href=coin.base + '/sharepool') Sharepool
+    +donut(donut, F.num(sp.rows.length), 'miners in 24h')
+    table.t
+      thead
+        tr
+          th Miner
+          th.num(title='Part of the settled shares, mean of the two lanes') Work
+          th.num.hide-sm Credited
+      tbody
+        each m in miners
+          tr
+            td
+              if m.name
+                a.tag(href=coin.base + '/address/' + m.address, style='--c:' + m.color)= m.name
+              else
+                +who(m.address, { a: 10, b: 4 })
+            td.num
+              .share(style=m.color ? '--c:' + m.color : null)
+                .bar: i(style='width:' + Math.min(100, m.share).toFixed(1) + '%')
+                span= m.share.toFixed(1) + '%'
+            td.num.hide-sm: +amount(m.credit, { nosym: true, max: 2 })
+        if !miners.length
+          tr: td.empty(colspan=3) No shares in the last 24 hours.

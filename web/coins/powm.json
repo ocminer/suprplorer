@@ -1,0 +1,54 @@
+{
+  "id": "powm",
+  "name": "POWM",
+  "fullName": "PowMachina",
+  "symbol": "POWM",
+  "decimals": 8,
+  "adapter": "powm-mysql",
+  "routes": "powm",
+  "db": "explorer_powm",
+  "redis_prefix": "powm",
+  "rpc": "http://127.0.0.1:7697",
+  "logo": "/img/coins/powm.svg",
+  "accent": "#f2a65a",
+  "blockTime": 30,
+  "tagline": "Proof of work with two lanes: CPUs and GPUs each mine half of the blocks, and every share is paid by the chain itself.",
+  "links": {
+    "on GitHub": "https://github.com/powmachina/powmachina",
+    "website": "https://powmachina.com"
+  },
+  "pages": ["blocks", "activity", "mining", "sharepool", "emission", "richlist"],
+  "lanes": [
+    {
+      "id": "c",
+      "name": "Lane C",
+      "color": "#f2a65a",
+      "hardware": "CPU",
+      "about": "MachinaHash-C: RandomX v2 with the PowMachina salt, mined on CPUs"
+    },
+    {
+      "id": "g",
+      "name": "Lane G",
+      "color": "#5aa9ff",
+      "hardware": "GPU",
+      "about": "MachinaHash-G: a B-core over an epoch DAG, mined on GPUs"
+    }
+  ],
+  "emission": {
+    "initialSubsidy": "1000000000",
+    "halving": 4200000,
+    "slowStart": 20000,
+    "tailSubsidy": "24975000",
+    "devFeeBps": 500,
+    "devFeeEnd": 2100000,
+    "halvingSupply": "84000000"
+  },
+  "sharepool": {
+    "sharesPerLaneBlock": 3000,
+    "potDivisor": 48000,
+    "minPayout": "5000000",
+    "payoutInterval": 2880
+  },
+  "finality": 80,
+  "maturity": 400
+}

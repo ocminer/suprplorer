@@ -1,0 +1,19 @@
+extends ../layout
+block content
+  .page-head
+    div
+      h1
+        if label
+          span.tag(style='--c:' + label.color + ';font-size:15px;vertical-align:6px;margin-right:12px')= label.name
+        | Blocks closed
+      .title-hash
+        a(href=coin.base + '/address/' + a.address)= a.address
+    a.btn(href=coin.base + '/address/' + a.address) Back to the address
+  .stats.four
+    +stat('Blocks closed', F.num(a.blocksMined), null, 'Blocks whose own share was this address\'s')
+    +stat('Latest block', a.lastMined != null ? '#' + F.num(a.lastMined) : '–')
+    +stat('Credited', a.sharepool ? F.amount(a.sharepool.credit, coin.decimals, 2, 4) : '–', coin.symbol, 'For all its shares, in blocks closed by anyone')
+    +stat('Paid out', a.sharepool ? F.amount(a.sharepool.paid, coin.decimals, 2, 4) : '–', coin.symbol, a.sharepool ? F.num(a.sharepool.payouts) + ' payouts' : null)
+  section.panel.section
+    include block-table
+    +pager(pageNo, pages, coin.base + '/address/' + a.address + '/blocks')

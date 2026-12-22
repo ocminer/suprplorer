@@ -22,7 +22,7 @@ coin node ──RPC──> indexer (per coin, Python) ──> MySQL explorer_<co
   `robots.txt`, `sitemap.xml` (pages, every block, labelled and top-1,000 addresses), Open Graph
   images, JSON-LD (Organization, WebSite search, breadcrumbs). Google Analytics and Search Console
   turn on with the `GA4_ID=G-…` and `GOOGLE_SITE_VERIFICATION=…` environment variables.
-- **One indexer per coin** writing a shared schema (`indexer/schema.sql`): blocks, txs, inputs,
+- **One indexer per coin** writing a shared schema (`indexer/schema.sql`; `schema_powm.sql` for PowMachina): blocks, txs, inputs,
   outputs (= UTXO index), addresses (balances = richlist), ledger (running balance per address),
   shares, clusters (common-input-ownership), daily_stats.
 - **Caching**: the indexer bumps `<coin>:gen` in Redis on every connected/disconnected block, and the
@@ -42,6 +42,31 @@ coin node ──RPC──> indexer (per coin, Python) ──> MySQL explorer_<co
      database server or partitioned tables; the web adapter interface stays the same.
 4. Add `web/coins/<coin>.json` (copy `neb.json`), drop a logo into `web/public/img/coins/`.
 5. Deploy and restart `suprplorer-web`. No nginx change is needed (`/<coin>/` routes are generic).
+
+A coin that works differently adds to the shared code instead of bending it: its own adapter
+that extends `web/adapters/utxo-mysql.js`, its own routes in `web/routes/<name>.js` (named by
+`routes` in the coin file; they are registered before the shared ones), its own templates in
+`web/views/<coin>/`, and the list of pages it has in `pages` (the navigation, the sitemap and a 404
+for the others follow from it).
+
+## PowMachina (POWM, `/powm/`)
+
+A UTXO chain with two mining lanes and a pool built into consensus, so it has its own indexer
+(`indexer/powm_indexer.py`, decoder `indexer/powmcodec.py`, schema `indexer/schema_powm.sql`):
+
+- **Lanes**: lane C (CPU, RandomX) and lane G (GPU) have their own difficulty and mine at the same
+  time. The lane is a column of the block; a lane's hashrate is the work of its blocks over the
+  whole window.
+- **Sharepool**: a block does not pay its miner. Every block settles shares per payout address
+  (table `settled`: units per lane, credit) and credits them from the pot; the coinbase pays the
+  credits out later (table `payouts`). The price of a share unit and the pot are the node's own
+  figures (`getblock`), so the indexer holds no second copy of that arithmetic. It checks on every
+  block that its units and credits equal the node's.
+- The genesis is a header without a body; the indexer writes it from `getblocks`.
+- Pages: overview, blocks, activity, mining (the lanes), Sharepool (miners by their part of the
+  settled shares), emission (slow start, dev fee, what the Sharepool holds), rich list.
+- Node: `powmachinad -txindex -addrindex`, RPC on 127.0.0.1:7697. The indexer follows
+  `getinfo.applied_height`, not the header height.
 
 ## Address labels (pools, exchanges, known holders)
 

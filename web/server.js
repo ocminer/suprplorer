@@ -342,6 +342,17 @@ function coinRouter(coin, redis) {
       minersTotal: miners.total, transfers, cap };
   };
 
+  // pages of a chain that works differently (web/routes/<name>.js); registered first, so they win over the shared ones
+  if (coin.routes && /^[a-z0-9-]+$/.test(coin.routes)) require(`./routes/${coin.routes}`)(r, {
+    coin, redis, D, dec, cached, wrap, render, fail, notFound, entity, rangeOf, minerGroups, donut, flagsOf, rpc, RANGES, SITE, F, FC });
+  // a coin lists the pages it has (coin.pages); the others answer 404 instead of a page built for another chain
+  const OPTIONAL = ['activity', 'models', 'mining', 'pools', 'sharepool', 'calculator', 'benchmarks', 'market', 'emission', 'richlist', 'peers', 'network'];
+  if (coin.pages) r.use((req, res, next) => {
+    const p = req.path.split('/')[1];
+    if (OPTIONAL.includes(p) && !coin.pages.includes(p)) return fail(res, 404, 'Page not found', `There is no ${coin.name} page at this address.`);
+    next();
+  });
+
   // ---------------------------------------------------------- pages
 
   r.get('/', cached(), wrap(async (req, res) => {
@@ -886,7 +897,7 @@ async function main() {
   }));
   app.get('/sitemap-pages.xml', (req, res) => res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(xml(
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + loc('/', null, 'daily', '0.8') +
-    coins.map(c => loc(c.base + '/', null, 'always', '1.0') + ['blocks', 'activity', 'models', 'mining', 'pools', 'calculator', 'benchmarks', 'market', 'emission', 'richlist', 'peers']
+    coins.map(c => loc(c.base + '/', null, 'always', '1.0') + (c.pages || ['blocks', 'activity', 'models', 'mining', 'pools', 'calculator', 'benchmarks', 'market', 'emission', 'richlist', 'peers'])
       .map(p => loc(`${c.base}/${p}`, null, 'hourly', '0.8')).join('')).join('') + '</urlset>')));
 
   app.get('/_health', async (req, res) => {

@@ -1,0 +1,36 @@
+.table-scroll
+  table.t
+    thead
+      tr
+        th Block
+        th Age
+        th Lane
+        th Hash
+        th Closed by
+        th.hide-sm Status
+        th.num.hide-sm(title='Shares in the settlement body of the block') Shares
+        th.num.hide-sm(title='Miners whose shares this block settled and credited') Miners paid
+        th.num.hide-sm Txs
+        th.num.hide-sm Size
+        th.num.hide-sm Difficulty
+        th.num(title='Credits this block gave for the shares it settled') Credited
+    tbody
+      each b in blocks
+        - var l = coin.lanes[b.lane] || coin.lanes[0]
+        tr
+          td.height: a(href=coin.base + '/block/' + b.hash)= F.num(b.height)
+          td.muted: +age(b.time)
+          td: span.tag(style='--c:' + l.color, title=l.name + ': ' + l.about)= l.hardware
+          td: +hash(b.hash, coin.base + '/block/' + b.hash, 10, 6)
+          td
+            if b.miner
+              +who(b.miner, { a: 10, b: 4 })
+            else
+              span.dim Genesis
+          td.hide-sm: +finality(b.confirmations, { short: true })
+          td.num.hide-sm= F.num(b.shares)
+          td.num.hide-sm= F.num(b.shareMiners)
+          td.num.hide-sm= b.txs
+          td.num.hide-sm.muted= F.bytes(b.size)
+          td.num.hide-sm.muted= F.compact(b.difficulty, 2)
+          td.num: +amount(b.credited, { nosym: true, max: 4 })

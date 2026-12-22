@@ -19,10 +19,15 @@ block content
     +stat('Received', F.amount(a.received, coin.decimals, 2, 4), coin.symbol, F.num(a.utxos) + ' unspent outputs')
     +stat('Sent', F.amount(a.sent, coin.decimals, 2, 4), coin.symbol, F.num(a.txs) + ' transactions')
     if a.blocksMined
-      +stat('Blocks found', '', null, 'Latest <a href="' + coin.base + '/block/' + a.lastMined + '">#' + F.num(a.lastMined) + '</a>')
+      +stat(coin.sharepool ? 'Blocks closed' : 'Blocks found', '', null, 'Latest <a href="' + coin.base + '/block/' + a.lastMined + '">#' + F.num(a.lastMined) + '</a>')
         a.stat-value.stat-link(href=coin.base + '/address/' + a.address + '/blocks')
           = F.num(a.blocksMined)
           span.unit View all
+    if a.sharepool
+      - var spOwed = Number(a.sharepool.credit - a.sharepool.paid) / 10 ** coin.decimals
+      +stat('Credited by the Sharepool', F.amount(a.sharepool.credit, coin.decimals, 2, 4), coin.symbol, a.sharepool.inBlocks ? F.num(a.sharepool.shares) + ' shares in ' + F.num(a.sharepool.inBlocks) + ' blocks, latest <a href="' + coin.base + '/block/' + a.sharepool.last + '#settled">#' + F.num(a.sharepool.last) + '</a>' : 'No settled shares')
+      +stat('Paid out', F.amount(a.sharepool.paid, coin.decimals, 2, 4), coin.symbol, F.num(a.sharepool.payouts) + ' payouts' + (a.sharepool.lastPayout != null ? ', latest in <a href="' + coin.base + '/block/' + a.sharepool.lastPayout + '#payouts">#' + F.num(a.sharepool.lastPayout) + '</a>' : '') + (spOwed > 0 ? '; ' + F.num(spOwed, 4) + ' ' + coin.symbol + ' credited and not paid out yet' : ''))
+      +stat('Share units', F.compact(a.sharepool.units[0] + a.sharepool.units[1], 2), null, coin.lanes.map((l, i) => F.compact(a.sharepool.units[i], 2) + ' on ' + l.name + ' (' + l.hardware + ')').join(', '))
     +stat('First seen', '#' + F.num(a.firstHeight), null, 'Last active in block #' + F.num(a.lastHeight))
     +stat('Linked addresses', a.cluster ? F.num(a.cluster.size) : '–', null, a.cluster ? 'Spent together, likely one owner' + (a.cluster.label ? ': ' + F.esc(a.cluster.label) : '') : 'Never spent together with another address')
   if chart.length > 1
@@ -52,7 +57,7 @@ block content
               td
                 +hash(t.txid, coin.base + '/tx/' + t.txid, 12, 6)
                 if t.coinbase
-                  span.chip.accent.hide-sm(style='margin-left:8px') Mined
+                  span.chip.accent.hide-sm(style='margin-left:8px')= coin.sharepool ? 'Payout' : 'Mined'
               td: a(href=coin.base + '/block/' + t.height)= '#' + F.num(t.height)
               td.muted.hide-sm: +age(t.time)
               td.num: +amount(net, { sign: true, cls: net >= 0 ? 'pos' : 'neg', nosym: true })
@@ -64,9 +69,12 @@ block content
       span.dim= F.num(a.utxos) + ' unspent'
     dl.kv
       dt Public key
-      dd.mono= a.pubkey || 'Not revealed yet. The key appears with the first spend from this address.'
+      dd.mono= a.pubkey || (coin.sharepool ? 'This output type has no single key.' : 'Not revealed yet. The key appears with the first spend from this address.')
       dt Address type
-      dd= a.lockType === 1 ? 'Single key (Ed25519)' : a.lockType === 3 ? 'Key lock (post-quantum: SLH-DSA, or Ed25519 + ML-DSA-65)' : 'Multisig'
+      if coin.sharepool
+        dd= a.lockType === 0 ? 'Single key (x-only, Schnorr signature), script version 0' : 'Script version ' + a.lockType
+      else
+        dd= a.lockType === 1 ? 'Single key (Ed25519)' : a.lockType === 3 ? 'Key lock (post-quantum: SLH-DSA, or Ed25519 + ML-DSA-65)' : 'Multisig'
     .table-scroll
       table.t
         thead
@@ -80,7 +88,7 @@ block content
               td
                 a.mono(href=coin.base + '/tx/' + u.txid)= F.short(u.txid, 12, 6) + ':' + u.n
                 if u.coinbase
-                  span.chip.accent.hide-sm(style='margin-left:8px') Mined
+                  span.chip.accent.hide-sm(style='margin-left:8px')= coin.sharepool ? 'Payout' : 'Mined'
               td.hide-sm: a(href=coin.base + '/block/' + u.height)= '#' + F.num(u.height)
               td.num: +amount(u.amount)
           if a.utxos > utxos.length

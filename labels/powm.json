@@ -1,0 +1,5 @@
+{
+  "$comment": "Public address labels for PowMachina (POWM). To add your pool, open a pull request; see CONTRIBUTING.md.",
+  "coin": "powm",
+  "labels": []
+}

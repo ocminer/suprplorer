@@ -40,7 +40,12 @@ def valid_neb_address(addr):
     return addr == addr.strip().lower() and nc.decode_address(addr) is not None
 
 
-ADDRESS_CHECKS = {"neb": valid_neb_address}
+def valid_powm_address(addr):
+    import powmcodec  # only needed for this coin
+    return addr == addr.strip().lower() and powmcodec.decode_address(addr) is not None
+
+
+ADDRESS_CHECKS = {"neb": valid_neb_address, "powm": valid_powm_address}
 
 
 def valid_address(coin, addr):
