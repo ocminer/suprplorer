@@ -45,11 +45,64 @@ block content
         span.aside= span
       +donut(donut, F.num(sp.rows.length), 'miners')
       .table-note Mean of a miner's part of the settled shares on each lane. Each lane is half of the blocks.
+  section.panel.section#nodes
+    .panel-head
+      div
+        h2 Pools and nodes
+        .note Every share names the node that built it. A pool's node builds the shares of all its miners, also of those it pays straight to their own address, so this counts a pool's whole work. A node without a name is a miner's own node, or a pool we have no label for.
+      span.aside #{F.num(nodes.count)} nodes
+    .table-scroll
+      table.t
+        thead
+          tr
+            th.rank #
+            th Node
+            th.num Work
+            each l in coin.lanes
+              th.num(title='Estimated hashrate on ' + l.name + ' (' + l.hardware + ')')
+                i.dot(style='--c:' + l.color)
+                |  #{l.hardware}
+            th.num(title='Addresses paid by shares of this node') Miners
+            th.num.hide-sm(title='Part of the pool\'s work that is paid straight to miners\' own addresses, not to the pool\'s address') Paid directly
+            th.num Credited
+            th.num.hide-sm Last share
+        tbody
+          each n, i in nodes.rows.slice(0, 25)
+            tr
+              td.rank= i + 1
+              td
+                if n.name
+                  a.tag(href=coin.base + '/address/' + n.owner, style='--c:' + n.color)= n.name
+                  if n.url
+                    a.ext(href=n.url, rel='noopener nofollow', target='_blank', title=n.url) ↗
+                  if n.nodes > 1
+                    span.dim.hide-sm(style='margin-left:8px')= n.nodes + ' nodes'
+                else
+                  span.mono.muted(title='Finality key ' + n.key)= F.short(n.key, 8, 4)
+                  if n.miners === 1
+                    span.dim.hide-sm(style='margin-left:8px')
+                      | pays
+                      |
+                      +who(n.top, { a: 8, b: 4 })
+              td.num
+                .share(style='--c:' + n.color)
+                  .bar: i(style='width:' + Math.min(100, n.share).toFixed(1) + '%')
+                  span= n.share.toFixed(n.share < 1 ? 2 : 1) + '%'
+              td.num(title=F.num(n.units[0]) + ' share units')= rate(n.hashrate[0])
+              td.num(title=F.num(n.units[1]) + ' share units')= rate(n.hashrate[1])
+              td.num= F.num(n.miners)
+              td.num.hide-sm.muted= n.direct != null ? n.direct.toFixed(0) + '%' : '–'
+              td.num: +amount(n.credit, { nosym: true, max: 2 })
+              td.num.hide-sm: a.muted(href=coin.base + '/block/' + n.last)= '#' + F.num(n.last)
+          if !nodes.rows.length
+            tr: td.empty(colspan=9) No shares in this range.
+    if nodes.rows.length > 25
+      .table-note The 25 largest of #{F.num(nodes.rows.length)} are shown.
   section.panel.section
     .panel-head
       div
         h2 Miners
-        .note Hashrate is the miner's part of a lane's settled share units times the lane's network hashrate over #{span}.
+        .note By payout address. Hashrate is the miner's part of a lane's settled share units times the lane's network hashrate over #{span}. A pool's row here is only what is paid to the pool's own address.
       span.aside #{F.num(sp.groups.length)} #{sp.groups.length === 1 ? 'miner' : 'miners'}
     .table-scroll
       table.t

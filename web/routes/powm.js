@@ -62,6 +62,29 @@ module.exports = function powmRoutes(r, ctx) {
       .sort((a, b) => b.share - a.share || b.last - a.last);
     return { ...sp, groups };
   };
+  // nodes by their part of the work; a node is named after the labelled pool it belongs to
+  const nodesOf = async secs => {
+    const sn = await D.sharepoolNodes(secs);
+    // a pool may run several nodes: one row per labelled pool, one per unnamed node
+    const groups = new Map();
+    for (const n of sn.rows) {
+      const e = n.owner ? entity(n.owner) : null;
+      const key = e ? 'L:' + e.name : 'N:' + n.id;
+      const g = groups.get(key) || { key: n.key, name: e ? e.name : null, color: e ? e.color : F.colorFor(n.key), url: e ? e.url : null,
+        owner: e ? n.owner : null, units: [0, 0], hashrate: [0, 0], shares: 0, credit: 0n, miners: 0, nodes: 0, last: 0,
+        top: n.top, ownerUnits: 0 };
+      g.units[0] += n.units[0]; g.units[1] += n.units[1];
+      g.hashrate[0] += n.hashrate[0]; g.hashrate[1] += n.hashrate[1];
+      g.shares += n.shares; g.credit += n.credit; g.miners += n.miners; g.nodes += 1; g.ownerUnits += n.ownerUnits;
+      if (n.last > g.last) g.last = n.last;
+      groups.set(key, g);
+    }
+    const rows = [...groups.values()].map(g => {
+      const units = g.units[0] + g.units[1];
+      return { ...g, share: workShare(g, sn.total), direct: g.owner && units ? 100 * (1 - g.ownerUnits / units) : null };
+    }).sort((a, b) => b.share - a.share);
+    return { total: sn.total, rows, count: sn.rows.length };
+  };
   const donutOf = (groups, n = 6) => {
     const top = groups.slice(0, n).map(g => ({ label: g.name || F.short(g.address, 8, 4), value: g.share, color: g.color || null,
       href: coin.base + '/address/' + g.address }));
@@ -142,8 +165,8 @@ module.exports = function powmRoutes(r, ctx) {
   r.get('/sharepool', cached(), wrap(async (req, res) => {
     const range = rangeOf(req);
     const secs = RANGES[range];
-    const [tip, sp, tot, series, ms, payouts, fin] = await Promise.all([D.tip(), sharepool(secs), D.sharepoolTotals(secs),
-      D.sharepoolSeries(range), D.minerSeries(range), D.latestPayouts(20), finality()]);
+    const [tip, sp, tot, series, ms, payouts, fin, nodes] = await Promise.all([D.tip(), sharepool(secs), D.sharepoolTotals(secs),
+      D.sharepoolSeries(range), D.minerSeries(range), D.latestPayouts(20), finality(), nodesOf(secs)]);
     // share units per bucket for the largest miners (labelled owners first), the rest as one series
     const names = sp.groups.slice(0, 7);
     const keyOf = a => { const e = entity(a); return e ? 'L:' + e.name : 'A:' + a; };
@@ -164,7 +187,8 @@ module.exports = function powmRoutes(r, ctx) {
     const S = coin.sharepool;
     render(res, 'powm/sharepool', `${coin.fullName} Sharepool – miners, credits and payouts`, { page: 'sharepool',
       desc: `The ${coin.fullName} Sharepool: every miner's part of the work on the CPU and GPU lanes from the shares the blocks settle, what each was credited, the pot, the price of a share and the payouts.`,
-      range, tip, sp, tot, series, stack, payouts, fin, donut: donutOf(sp.groups, 7), S,
+      range, tip, sp, tot, series, stack, payouts, fin, donut: donutOf(sp.groups, 7), S, nodes,
+      pools: nodes.rows.filter(n => n.name),
       rewardNow: subsidy(tip.height + 1), devNow: devFee(tip.height + 1) });
   }));
 

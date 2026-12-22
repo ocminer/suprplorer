@@ -154,12 +154,23 @@ CREATE TABLE IF NOT EXISTS ledger (
 CREATE TABLE IF NOT EXISTS settled (
   height        INT UNSIGNED NOT NULL,
   address_id    BIGINT UNSIGNED NOT NULL,
+  node_id       INT UNSIGNED NOT NULL,        -- the node that built the shares (nodes.id, by its finality key)
   lane          TINYINT UNSIGNED NOT NULL,
   units         BIGINT UNSIGNED NOT NULL,
   shares        INT UNSIGNED NOT NULL,
   credit        BIGINT UNSIGNED NOT NULL,
-  PRIMARY KEY (height, address_id, lane),
-  KEY k_addr (address_id, height)
+  PRIMARY KEY (height, address_id, node_id, lane),
+  KEY k_addr (address_id, height),
+  KEY k_node (node_id, height)
+) ENGINE=InnoDB;
+
+-- A node as the shares name it: every share carries the finality key of the node that built it. A pool's
+-- node uses one key for every address it pays, so the key groups the miners of a pool that pays them directly.
+CREATE TABLE IF NOT EXISTS nodes (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  finality_key  BINARY(32) NOT NULL,
+  first_height  INT UNSIGNED NOT NULL,
+  UNIQUE KEY uk_key (finality_key)
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS payouts (

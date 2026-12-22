@@ -86,6 +86,7 @@ class Indexer:
         self.redis = redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0"))
         self.rp = os.environ.get("POWM_REDIS_PREFIX", "powm")
         self.addr_cache = {}
+        self.node_cache = {}
         self.genesis_target = None
         self.dev_ids = set()
         self.pool = ThreadPoolExecutor(8)
@@ -165,6 +166,19 @@ class Indexer:
             self.addr_cache.clear()
         self.addr_cache[key] = aid
         return aid
+
+    def node_id(self, cur, finality_key, height):
+        nid = self.node_cache.get(finality_key)
+        if nid is None:
+            cur.execute("SELECT id FROM nodes WHERE finality_key=%s", (finality_key,))
+            row = cur.fetchone()
+            if row:
+                nid = row[0]
+            else:
+                cur.execute("INSERT INTO nodes (finality_key, first_height) VALUES (%s,%s)", (finality_key, height))
+                nid = cur.lastrowid
+            self.node_cache[finality_key] = nid
+        return nid
 
     # ------------------------------------------------------------ connect
 
@@ -338,22 +352,22 @@ class Indexer:
         own_addr = nc.encode_address(nc.SCRIPT_BASIC, blk.payout)
         credit_of[own_addr] = (rw.get("closer") or {}).get("credit_cogs")
         per_key = {}
-        for (key, lane), (units, n) in ([] if height == 0 else blk.settled().items()):
-            per_key.setdefault(key, []).append((lane, units, n))
+        for (key, node, lane), (units, n) in ([] if height == 0 else blk.settled().items()):
+            per_key.setdefault(key, []).append((node, lane, units, n))
         rows_settled, credited, units_total = [], 0, 0
         miner_aid = None
-        for key, lanes in per_key.items():
+        for key, parts in per_key.items():
             aid = self.address_id(cur, nc.SCRIPT_BASIC, key, height, new_ids)
             if key == blk.payout:
                 miner_aid = aid
-            ku = sum(u for _, u, _ in lanes)
+            ku = sum(u for _, _, u, _ in parts)
             total = credit_of.pop(nc.encode_address(nc.SCRIPT_BASIC, key), None)
             total = price * ku if total is None else int(total)   # the node leaves a credit out when it is price x units
             left = total
-            for i, (lane, units, n) in enumerate(sorted(lanes)):
-                part = left if i == len(lanes) - 1 else total * units // ku
+            for i, (node, lane, units, n) in enumerate(sorted(parts)):
+                part = left if i == len(parts) - 1 else total * units // ku
                 left -= part
-                rows_settled.append((height, aid, lane, units, n, part))
+                rows_settled.append((height, aid, self.node_id(cur, node, height), lane, units, n, part))
             credited += total
             units_total += ku
         if height > 0 and (credit_of or units_total != int(rw.get("units", units_total))
@@ -361,8 +375,8 @@ class Indexer:
             raise RuntimeError(f"block {height}: settlement differs from the node's "
                                f"({units_total} units, node {rw.get('units')}, unmatched {len(credit_of)})")
         if height > 0:
-            cur.executemany("INSERT INTO settled (height, address_id, lane, units, shares, credit) "
-                            "VALUES (%s,%s,%s,%s,%s,%s)", rows_settled)
+            cur.executemany("INSERT INTO settled (height, address_id, node_id, lane, units, shares, credit) "
+                            "VALUES (%s,%s,%s,%s,%s,%s,%s)", rows_settled)
         cb, cb_aids = coinbase_tx
         dev = nc.dev_fee(height)
         rows_pay = []
@@ -440,6 +454,7 @@ class Indexer:
                 cur.execute("UPDATE addresses SET last_height=COALESCE((SELECT MAX(height) FROM ledger WHERE "
                             "address_id=%s), first_height) WHERE id=%s", (aid, aid))
         self.addr_cache.clear()
+        self.node_cache.clear()
         log.warning("disconnected block %d (reorg)", height)
 
     # ------------------------------------------------------------ loop
@@ -509,10 +524,14 @@ class Indexer:
                     self.db.commit()
                 except Reorg as e:
                     self.db.rollback()
+                    self.addr_cache.clear()
+                    self.node_cache.clear()
                     log.info("%s; rechecking", e)
                     return connected
                 except Exception:
                     self.db.rollback()
+                    self.addr_cache.clear()
+                    self.node_cache.clear()
                     raise
                 connected += 1
                 if node_h - height < 5 or height % 1000 == 0:

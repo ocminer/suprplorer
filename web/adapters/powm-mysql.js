@@ -144,7 +144,12 @@ class PowmMysqlAdapter extends Base {
     return { ...b, lane: Number(x.lane), units: Number(x.share_units), shareMiners: Number(x.share_miners),
       ownUnits: 2 ** Number(x.own_weight), threshold: Number(x.threshold), finalityKey: hex(x.finality_key), devFee: x.dev_fee,
       payoutOut: x.payout_out, payouts: Number(x.payout_count), credited: x.credited, price: x.price, pot: x.pot,
-      returned: x.returned, pending: BigInt(x.pending) };
+      returned: x.returned, pending: BigInt(x.pending), nodeOwner: await this.ownerOfKey(x.finality_key) };
+  }
+
+  async ownerOfKey(key) {
+    const [n] = await this.q('SELECT id FROM nodes WHERE finality_key=?', [key]);
+    return n ? (await this.nodeOwners()).get(Number(n.id)) || null : null;
   }
 
   // what a block settles: per payout key the share units of each lane, the shares and the credit
@@ -255,6 +260,59 @@ class PowmMysqlAdapter extends Base {
       pot: BigInt(tipRow.pot), pending: BigInt(tipRow.pending), priceNow: BigInt(tipRow.price) };
   }
 
+  // Which labelled pool a node belongs to: the pool whose own address is paid by shares of that node. A pool's
+  // node signs every share with its finality key, also the shares it pays straight to a miner's address.
+  async nodeOwners() {
+    // nodes that pay a labelled pool address at all, then the largest payee of each of them: a node is the
+    // pool's only when the pool's own address is that largest payee (a sliver paid to it proves nothing)
+    const cand = await this.q('SELECT DISTINCT s.node_id FROM settled s JOIN addresses a ON a.id=s.address_id ' +
+      "JOIN labels l ON l.address=a.address AND l.category='pool'");
+    const owners = new Map();
+    if (!cand.length) return owners;
+    const rows = await this.q('SELECT s.node_id, a.address, SUM(s.units) u, (SELECT 1 FROM labels l WHERE l.address=a.address ' +
+      "AND l.category='pool' LIMIT 1) pool FROM settled s JOIN addresses a ON a.id=s.address_id WHERE s.node_id IN (?) " +
+      'GROUP BY s.node_id, s.address_id ORDER BY u DESC', [cand.map(r => Number(r.node_id))]);
+    const seen = new Set();
+    for (const r of rows) {
+      const id = Number(r.node_id);
+      if (seen.has(id)) continue;
+      seen.add(id);                       // the first row of a node is its largest payee
+      if (r.pool) owners.set(id, r.address);
+    }
+    return owners;
+  }
+
+  // per node (finality key) over a window: share units per lane, shares, credit, how many addresses it pays
+  // and how much of its work is paid to its largest address (a pool's own address, or a solo miner's)
+  async sharepoolNodes(seconds) {
+    const { since } = await this.window(seconds);
+    const [rows, lanes, owners] = await Promise.all([
+      this.q('SELECT s.node_id, n.finality_key, a.address, SUM(IF(s.lane=0, s.units, 0)) uc, SUM(IF(s.lane=1, s.units, 0)) ug, ' +
+        'SUM(s.shares) shares, SUM(s.credit) credit, MAX(s.height) last FROM settled s JOIN blocks b ON b.height=s.height ' +
+        'JOIN nodes n ON n.id=s.node_id JOIN addresses a ON a.id=s.address_id WHERE b.time > ? GROUP BY s.node_id, s.address_id', [since]),
+      this.modelStats(seconds), this.nodeOwners()]);
+    const nodes = new Map(), total = [0, 0];
+    for (const r of rows) {
+      const id = Number(r.node_id), u = [Number(r.uc), Number(r.ug)];
+      const n = nodes.get(id) || { id, key: hex(r.finality_key), owner: owners.get(id) || null, units: [0, 0], shares: 0, credit: 0n,
+        miners: 0, last: 0, top: null, topUnits: -1, ownerUnits: 0 };
+      n.units[0] += u[0]; n.units[1] += u[1]; total[0] += u[0]; total[1] += u[1];
+      n.shares += Number(r.shares); n.credit += BigInt(r.credit); n.miners += 1;
+      if (Number(r.last) > n.last) n.last = Number(r.last);
+      if (u[0] + u[1] > n.topUnits) { n.topUnits = u[0] + u[1]; n.top = r.address; }
+      if (n.owner === r.address) n.ownerUnits += u[0] + u[1];
+      nodes.set(id, n);
+    }
+    const out = [...nodes.values()];
+    for (const n of out) n.hashrate = units2(n.units, total, lanes);
+    return { total, rows: out };
+  }
+
+  async nodeByKey(keyHex) {
+    const [n] = await this.q('SELECT id FROM nodes WHERE finality_key=?', [Buffer.from(keyHex, 'hex')]);
+    return n ? Number(n.id) : null;
+  }
+
   async latestPayouts(limit = 15) {
     const rows = await this.q('SELECT p.height, p.amount, a.address, b.time, b.hash FROM payouts p JOIN addresses a ON a.id=p.address_id ' +
       'JOIN blocks b ON b.height=p.height ORDER BY p.height DESC, p.amount DESC LIMIT ?', [limit]);
@@ -279,9 +337,16 @@ class PowmMysqlAdapter extends Base {
         'COALESCE(SUM(credit), 0) credit, MAX(height) last, MIN(height) first, COUNT(DISTINCT height) blocks FROM settled WHERE address_id=?', [row.id]),
       this.q('SELECT COUNT(*) n, COALESCE(SUM(amount), 0) paid, MAX(height) last FROM payouts WHERE address_id=?', [row.id]),
     ]);
+    // the nodes its shares were built by, largest first (a pool's node, or its own)
+    const [via, owners] = await Promise.all([
+      this.q('SELECT s.node_id, n.finality_key, SUM(s.units) u, MAX(s.height) last FROM settled s JOIN nodes n ON n.id=s.node_id ' +
+        'WHERE s.address_id=? GROUP BY s.node_id ORDER BY u DESC LIMIT 6', [row.id]),
+      this.nodeOwners()]);
+    const [vc] = await this.q('SELECT COUNT(DISTINCT node_id) n FROM settled WHERE address_id=?', [row.id]);
+    const nodes = via.map(v => ({ key: hex(v.finality_key), units: Number(v.u), last: Number(v.last), owner: owners.get(Number(v.node_id)) || null }));
     a.sharepool = Number(s.blocks) || Number(p.n) ? { units: [Number(s.uc), Number(s.ug)], shares: Number(s.shares),
       credit: BigInt(s.credit), first: s.first == null ? null : Number(s.first), last: s.last == null ? null : Number(s.last),
-      inBlocks: Number(s.blocks), payouts: Number(p.n), paid: BigInt(p.paid), lastPayout: p.last == null ? null : Number(p.last) } : null;
+      inBlocks: Number(s.blocks), nodes, nodeCount: Number(vc.n), payouts: Number(p.n), paid: BigInt(p.paid), lastPayout: p.last == null ? null : Number(p.last) } : null;
     return a;
   }
 

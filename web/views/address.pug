@@ -28,6 +28,16 @@ block content
       +stat('Credited by the Sharepool', F.amount(a.sharepool.credit, coin.decimals, 2, 4), coin.symbol, a.sharepool.inBlocks ? F.num(a.sharepool.shares) + ' shares in ' + F.num(a.sharepool.inBlocks) + ' blocks, latest <a href="' + coin.base + '/block/' + a.sharepool.last + '#settled">#' + F.num(a.sharepool.last) + '</a>' : 'No settled shares')
       +stat('Paid out', F.amount(a.sharepool.paid, coin.decimals, 2, 4), coin.symbol, F.num(a.sharepool.payouts) + ' payouts' + (a.sharepool.lastPayout != null ? ', latest in <a href="' + coin.base + '/block/' + a.sharepool.lastPayout + '#payouts">#' + F.num(a.sharepool.lastPayout) + '</a>' : '') + (spOwed > 0 ? '; ' + F.num(spOwed, 4) + ' ' + coin.symbol + ' credited and not paid out yet' : ''))
       +stat('Share units', F.compact(a.sharepool.units[0] + a.sharepool.units[1], 2), null, coin.lanes.map((l, i) => F.compact(a.sharepool.units[i], 2) + ' on ' + l.name + ' (' + l.hardware + ')').join(', '))
+      if a.sharepool.nodes && a.sharepool.nodes.length
+        - var mainNode = a.sharepool.nodes[0], nodeUnits = a.sharepool.units[0] + a.sharepool.units[1]
+        +stat('Mines through', '', null, (a.sharepool.nodeCount > 1 ? F.num(a.sharepool.nodeCount) + ' nodes built its shares; the largest built ' : 'One node built ') + (nodeUnits ? (100 * mainNode.units / nodeUnits).toFixed(0) : 0) + '% of them. Every share names its node by the finality key')
+          .stat-value(style='margin-top:6px;font-size:18px')
+            if mainNode.owner && mainNode.owner !== a.address
+              +who(mainNode.owner, { a: 10, b: 4 })
+            else if mainNode.owner
+              span Its own pool node
+            else
+              span.mono.muted(title='Finality key ' + mainNode.key)= F.short(mainNode.key, 8, 4)
     +stat('First seen', '#' + F.num(a.firstHeight), null, 'Last active in block #' + F.num(a.lastHeight))
     +stat('Linked addresses', a.cluster ? F.num(a.cluster.size) : '–', null, a.cluster ? 'Spent together, likely one owner' + (a.cluster.label ? ': ' + F.esc(a.cluster.label) : '') : 'Never spent together with another address')
   if chart.length > 1

@@ -77,7 +77,11 @@ block content
         dd: a.mono(href=coin.base + '/block/' + b.parent)= b.parent
       if b.height > 0
         dt Finality key
-        dd.mono.dim= /^0+$/.test(b.finalityKey) ? 'none' : b.finalityKey
+        dd
+          span.mono.dim= /^0+$/.test(b.finalityKey) ? 'none' : b.finalityKey
+          if b.nodeOwner
+            span.dim(style='margin:0 8px') the node of
+            +who(b.nodeOwner, { a: 10, b: 4 })
         dt Coinbase data
         dd.mono.dim(title='The first 8 bytes are the block height, the rest is the miner\'s')= b.coinbaseWitness
   if settled.length

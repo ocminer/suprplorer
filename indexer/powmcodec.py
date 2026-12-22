@@ -256,18 +256,19 @@ class Block:
     id: bytes = b""
 
     def settled(self):
-        """Share units this block settles per (payout key, lane): {(key, lane): [units, shares]}.
+        """Share units this block settles: {(payout key, finality key, lane): [units, shares]}.
 
-        The block's own share is included; it is paid like the shares in the settlement body.
+        The block's own share is included; it is paid like the shares in the settlement body. The finality
+        key is the key of the node that built the share: a pool's node signs with one key whatever address
+        it pays, so it tells which node a miner works through.
         """
-        out = {(self.payout, self.lane): [1 << self.weight, 1]}
+        out = {(self.payout, self.finality_key, self.lane): [1 << self.weight, 1]}
         for job, _depth, _time, _nonce in self.shares:
             key, lane, _thr, weight, _ver, _root = self.jobs[job]
-            e = out.setdefault((self.keys[key][0], lane), [0, 0])
+            e = out.setdefault((self.keys[key][0], self.keys[key][1], lane), [0, 0])
             e[0] += 1 << weight
             e[1] += 1
         return out
-
 
 def _read_tx(r: Reader) -> Tx:
     start = r.pos
