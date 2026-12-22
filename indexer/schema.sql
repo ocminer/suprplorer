@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS inputs (
   prev_n        INT UNSIGNED NULL,
   address_id    BIGINT UNSIGNED NULL,
   amount        BIGINT UNSIGNED NOT NULL,
-  witness       VARBINARY(2048) NOT NULL,
+  witness       MEDIUMBLOB NOT NULL,           -- post-quantum witnesses (NEB 1.2.0) are several KB, a lock attach ~58 KB
   PRIMARY KEY (tx_id, n),
   KEY k_prev (prev_tx_id, prev_n),
   KEY k_addr (address_id, height),

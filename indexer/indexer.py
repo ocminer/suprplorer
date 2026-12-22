@@ -101,6 +101,10 @@ class Indexer:
                         "AND table_name='blocks' AND column_name='late_shift'")
             if not cur.fetchone()[0]:  # NEB 1.2.0 late rule: how often the target of the block was doubled
                 cur.execute("ALTER TABLE blocks ADD COLUMN late_shift TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER difficulty")
+            cur.execute("SELECT data_type FROM information_schema.columns WHERE table_schema=DATABASE() "
+                        "AND table_name='inputs' AND column_name='witness'")
+            if (cur.fetchone() or [""])[0].lower() == "varbinary":  # NEB 1.2.0 key-lock witnesses outgrow 2048 bytes
+                cur.execute("ALTER TABLE inputs MODIFY witness MEDIUMBLOB NOT NULL")
         self.db.commit()
 
     def our_tip(self, cur):
