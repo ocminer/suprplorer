@@ -23,8 +23,16 @@
     "mining",
     "sharepool",
     "emission",
-    "richlist"
+    "richlist",
+    "peers"
   ],
+  "peerSetup": {
+    "rpc": "powm",
+    "port": 7696,
+    "flag": "-addnode",
+    "sep": ",",
+    "example": "powmachinad -datadir data -listen 0.0.0.0:7696 "
+  },
   "lanes": [
     {
       "id": "c",

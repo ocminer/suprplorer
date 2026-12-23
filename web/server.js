@@ -161,14 +161,26 @@ const hostPort = (ip, port) => (ip.includes(':') ? `[${ip}]` : ip) + ':' + port;
 async function getPeers(coin) {
   if (Date.now() - coin.peers.at < 15000) return coin.peers;
   try {
-    const [raw, info] = await Promise.all([rpc(coin.rpc, 'getpeerinfo'), rpc(coin.rpc, 'getinfo')]);
-    const p2p = Number(info && info.p2pport) || coin.p2pPort || null;
+    const powm = coin.peerSetup && coin.peerSetup.rpc === 'powm';
+    let [raw, info] = await Promise.all([rpc(coin.rpc, powm ? 'getpeers' : 'getpeerinfo', powm ? {} : []),
+      rpc(coin.rpc, 'getinfo', powm ? {} : [])]);
+    if (powm) {
+      // PowMachina: our node carries a small getpeers patch (tools/powm-getpeers.patch). A peer tells its release
+      // and, in the user agent, the name its operator chose ("/powmachinad:0.1/name/")
+      const now = Date.now() / 1000;
+      info = { version: raw.release || null, protocolversion: null, network: info.network, name: info.node_name };
+      raw = raw.peers.map(p => ({ addr: p.addr, inbound: !p.outbound, version: p.protocol,
+        subver: p.release || 'unknown',
+        name: (String(p.user_agent || '').split('/')[2] || '').replace(/[^\x20-\x7e]/g, '').slice(0, 24) || null,
+        fullDag: !!p.full_dag, height: p.height, connected: Math.max(0, now - p.connected) }));
+    }
+    const p2p = Number(info && info.p2pport) || (coin.peerSetup && coin.peerSetup.port) || coin.p2pPort || null;
     const peers = raw.filter(p => p.handshake !== false).map(p => {
       const a = String(p.addr || '');
       const i = a.lastIndexOf(':');
       const ip = i > 0 ? a.slice(0, i).replace(/^\[|\]$/g, '') : a;
       const port = i > 0 ? Number(a.slice(i + 1)) : null;
-      return { ip, port, inbound: !!p.inbound, protocol: p.version,
+      return { ip, port, inbound: !!p.inbound, protocol: p.version, name: p.name || null, fullDag: p.fullDag,
         agent: String(p.subver || '').replace(/^\/|\/$/g, '') || 'unknown', height: p.height, connected: p.connected };
     });
     if (p2p) probeLater(coin, [...new Set(peers.filter(p => p.inbound).map(p => p.ip))], p2p);
@@ -178,7 +190,7 @@ async function getPeers(coin) {
       const node = open ? hostPort(p.ip, p.inbound ? p2p : p.port) : null;
       // never hand the full address of a peer that does not accept connections to the page
       return { node, masked: maskIp(p.ip), inbound: p.inbound, checked: !p.inbound || !!(pr && pr.ok != null),
-        protocol: p.protocol, agent: p.agent, height: p.height, connected: p.connected };
+        protocol: p.protocol, agent: p.agent, name: p.name, fullDag: p.fullDag, height: p.height, connected: p.connected };
     }).sort((a, b) => (!!b.node - !!a.node) || b.connected - a.connected);
     coin.peers = { at: Date.now(), info, list, p2p };
   } catch (e) {

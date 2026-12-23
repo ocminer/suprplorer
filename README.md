@@ -64,9 +64,12 @@ A UTXO chain with two mining lanes and a pool built into consensus, so it has it
   block that its units and credits equal the node's.
 - The genesis is a header without a body; the indexer writes it from `getblocks`.
 - Pages: overview, blocks, activity, mining (the lanes), Sharepool (miners by their part of the
-  settled shares), emission (slow start, dev fee, what the Sharepool holds), rich list.
+  settled shares), emission (slow start, dev fee, what the Sharepool holds), rich list, peers.
 - Node: `powmachinad -txindex -addrindex`, RPC on 127.0.0.1:7697. The indexer follows
   `getinfo.applied_height`, not the header height.
+- Peers page: the node has no call that lists its peers, so ours carries a small read-only `getpeers` RPC
+  (`tools/powm-getpeers.patch`, apply to the powmachina source with `git apply` before building). Without it
+  `/powm/peers` shows an empty list.
 
 ## Address labels (pools, exchanges, known holders)
 

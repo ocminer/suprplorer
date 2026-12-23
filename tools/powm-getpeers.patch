@@ -1,0 +1,91 @@
+diff --git a/cmd/powmachinad/peer_releases.go b/cmd/powmachinad/peer_releases.go
+index 0486893..d5879a8 100644
+--- a/cmd/powmachinad/peer_releases.go
++++ b/cmd/powmachinad/peer_releases.go
+@@ -62,3 +62,26 @@ func (n *Node) PeerReleases() map[string]int {
+ 	}
+ 	return out
+ }
++
++// PeerList is the answer of the getpeers RPC (suprplorer patch): the connected peers with what they
++// reported. Read-only and diagnostics only, like PeerReleases.
++func (n *Node) PeerList() []map[string]any {
++	list := n.peers.Snapshot()
++	n.mu.Lock()
++	defer n.mu.Unlock()
++	out := make([]map[string]any, 0, len(list))
++	for _, p := range list {
++		if _, live := n.conns[p.Addr]; !live {
++			continue
++		}
++		out = append(out, map[string]any{
++			"addr": p.Addr, "kind": p.Kind.String(), "outbound": p.Kind.Outbound(), "user_agent": p.UserAgent,
++			"protocol": p.Protocol, "services": p.Services, "start_height": p.StartHeight, "height": p.Height,
++			"connected": p.Connected.Unix(), "release": n.peerReleases[p.Addr].release, "full_dag": n.fullDag[p.Addr],
++		})
++	}
++	return out
++}
++
++// Release is the release this node runs, as it tells its peers (suprplorer patch, for getpeers).
++func (n *Node) Release() string { return n.release }
+diff --git a/internal/p2p/manager.go b/internal/p2p/manager.go
+index 3851e14..1478ce9 100644
+--- a/internal/p2p/manager.go
++++ b/internal/p2p/manager.go
+@@ -347,6 +347,35 @@ func (m *Manager) PeerHeights() (count int, best uint64) {
+ 	return count, best
+ }
+ 
++// PeerInfo is a read-only snapshot of one connected peer, for the operator's getpeers RPC
++// (suprplorer patch). Everything in it but Addr, Kind and Connected is what the peer said itself.
++type PeerInfo struct {
++	Addr        string
++	Kind        PeerKind
++	UserAgent   string
++	Protocol    uint32
++	Services    uint64
++	StartHeight uint32
++	Height      uint64
++	Connected   time.Time
++}
++
++// Snapshot lists the connected peers that completed the handshake.
++func (m *Manager) Snapshot() []PeerInfo {
++	m.mu.Lock()
++	defer m.mu.Unlock()
++	out := make([]PeerInfo, 0, len(m.peers))
++	for _, p := range m.peers {
++		v := p.Version
++		if v == nil {
++			continue
++		}
++		out = append(out, PeerInfo{Addr: p.Addr.String(), Kind: p.Kind, UserAgent: v.UserAgent, Protocol: v.Protocol,
++			Services: v.Services, StartHeight: v.StartHeight, Height: p.KnownHeight(), Connected: p.Connected})
++	}
++	return out
++}
++
+ // OutboundGroups returns the number of distinct groups the outbound connections lead into.
+ // This number is a direct measure of resilience against an eclipse attack.
+ func (m *Manager) OutboundGroups() int {
+diff --git a/internal/rpc/server.go b/internal/rpc/server.go
+index 8f1e941..4509d4c 100644
+--- a/internal/rpc/server.go
++++ b/internal/rpc/server.go
+@@ -407,6 +407,15 @@ func (s *Server) dispatch(req request) (any, error) {
+ 	switch req.Method {
+ 	case "getinfo":
+ 		return s.getInfo()
++	case "getpeers": // suprplorer patch: the connected peers, for the explorer's peers page
++		if b, ok := s.backend.(interface{ PeerList() []map[string]any }); ok {
++			out := map[string]any{"peers": b.PeerList()}
++			if r, ok := s.backend.(interface{ Release() string }); ok {
++				out["release"] = r.Release()
++			}
++			return out, nil
++		}
++		return nil, errors.New("getpeers is not available")
+ 	case "getfinality":
+ 		return s.getFinality()
+ 	case "getblock":

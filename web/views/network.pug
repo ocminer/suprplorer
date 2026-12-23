@@ -5,13 +5,16 @@ block content
   - var pending = peers.filter(p => !p.checked).length
   - var vcol = ['#5b8cff', '#f2b84b', '#a78bfa', '#4ade80', '#f472b6', '#fb923c', '#7dd3fc', '#e879f9']
   - var vc = i => vcol[i % vcol.length]
+  - var ps = coin.peerSetup || { flag: '--seed', sep: null, example: 'neb-node --run --dataset neb-datasets.bin --datadir data --listen 0.0.0.0 ' }
+  - var asFlags = list => ps.sep ? ps.flag + ' ' + list.join(ps.sep) : list.map(n => ps.flag + ' ' + n).join(' ')
+  - var named = peers.some(p => p.name)
   .page-head
     h1 Peers
       span.sub Nodes connected to our #{coin.name} node, their client versions, and addresses you can add to your own node
   .stats.four
     +stat('Connected peers', F.num(peers.length), null, F.num(inbound) + ' inbound, ' + F.num(peers.length - inbound) + ' outbound')
     +stat('Accept connections', F.num(nodes.length), null, 'Nodes reachable on the peer port' + (p2p ? ' ' + p2p : ''))
-    +stat('Our node', info ? info.version : '–', null, info ? 'Protocol ' + info.protocolversion + ', ' + info.network + ', best block #' + F.num(tip.height) : null)
+    +stat('Our node', info && info.version ? info.version : '–', null, info ? (info.protocolversion != null ? 'Protocol ' + info.protocolversion + ', ' : '') + info.network + ', best block #' + F.num(tip.height) : null)
     +stat('Reported our tip', F.num(atTip), null, 'Peers whose last reported height is within one block of ours')
 
   section.panel.section.peer-add
@@ -22,13 +25,16 @@ block content
       if nodes.length
         span.aside.peer-copy
           button.copy(type='button', data-copy=nodes.join('\n')) Copy addresses
-          button.copy(type='button', data-copy=nodes.map(n => '--seed ' + n).join(' ')) Copy as --seed list
+          button.copy(type='button', data-copy=asFlags(nodes)) Copy as #{ps.flag} list
     .panel-body
       if nodes.length
         pre.peer-list(tabindex='0', aria-label='Addresses of nodes that accept connections')= nodes.join('\n')
         p.dim.peer-how
-          | Start your node with #[code --seed HOST:PORT] for each one (#[code --addnode] works too); it keeps them dialled and dials them again after a loss. For example:
-        pre.peer-cmd= 'neb-node --run --dataset neb-datasets.bin --datadir data --listen 0.0.0.0 ' + nodes.slice(0, 3).map(n => '--seed ' + n).join(' ')
+          if ps.sep
+            | Start your node with #[code #{ps.flag} HOST:PORT#{ps.sep}HOST:PORT] to give it these peers. For example:
+          else
+            | Start your node with #[code --seed HOST:PORT] for each one (#[code --addnode] works too); it keeps them dialled and dials them again after a loss. For example:
+        pre.peer-cmd= ps.example + asFlags(nodes.slice(0, 3))
       else
         p.empty No connected node accepts connections right now#{pending ? '; ' + pending + ' inbound peers are still being checked' : ''}. Reload in a minute.
 
@@ -58,6 +64,8 @@ block content
             th Node
             th Direction
             th Client
+            if named
+              th.hide-sm(title='The name the operator gave the node') Name
             th.num.hide-sm Protocol
             th.num(title='The height the peer last reported to our node; many report it only when they connect') Last height
             th.num Connected
@@ -71,6 +79,8 @@ block content
                   span.muted(title=p.checked ? 'Does not accept connections' : 'Not checked yet')= p.masked
               td.muted= p.inbound ? 'Inbound' : 'Outbound'
               td= p.agent
+              if named
+                td.hide-sm.muted= p.name || ''
               td.num.hide-sm.muted= p.protocol
               td.num
                 if p.height >= tip.height - 1
@@ -79,4 +89,4 @@ block content
                   span.muted= F.num(p.height)
               td.num.muted= F.duration(p.connected)
           if !peers.length
-            tr: td.empty(colspan=6) The node has no peers right now.
+            tr: td.empty(colspan=named ? 7 : 6) The node has no peers right now.
