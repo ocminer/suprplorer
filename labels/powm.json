@@ -13,6 +13,11 @@
       "name": "AriaPool",
       "category": "pool",
       "url": "https://pool.ariabrain.com/powm.html"
+    },
+    {
+      "address": "powm1qxd2t6jsxxtshutl0ag8g0qh49euv24j5u5m0n8vatth05h6h4yhs35342u",
+      "name": "AFKPool",
+      "category": "pool"
     }
   ]
 }
