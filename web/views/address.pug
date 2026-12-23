@@ -16,6 +16,11 @@ block content
   .stats
     - var usdBal = price && price.usd != null ? Number(a.balance) / 10 ** coin.decimals * price.usd : null
     +stat('Balance', F.amount(a.balance, coin.decimals, 2, 8), coin.symbol, (usdBal != null ? '≈ $' + F.num(usdBal, usdBal < 100 ? 2 : 0) + '. ' : '') + (a.rank ? 'Rank #' + F.num(a.rank) + ' in the <a href="' + coin.base + '/richlist">rich list</a>' : 'Empty'))
+    if a.sharepool && coin.sharepool && a.sharepool.credit > a.sharepool.paid
+      - var spDue = a.sharepool.credit - a.sharepool.paid, spNext = a.sharepool.lastPayout != null ? a.sharepool.lastPayout + coin.sharepool.payoutInterval + 1 : null
+      - var spWait = spNext != null && tipHeight != null ? spNext - tipHeight : 0, spHours = spWait * coin.blockTime / 3600
+      - var spWhen = spDue < BigInt(coin.sharepool.minPayout) ? 'Below the smallest payout of ' + F.amount(coin.sharepool.minPayout, coin.decimals, 2, 2) + ' ' + coin.symbol + ', so it keeps adding up' : spWait > 0 ? 'Next payout from block #' + F.num(spNext) + ', in ' + F.num(spWait) + ' blocks (about ' + (spHours >= 1 ? F.num(spHours, 1) + ' hours' : F.num(Math.max(1, Math.round(spHours * 60))) + ' minutes') + ')' : 'Due now, paid in one of the next blocks'
+      +stat('Credited, not paid out yet', F.amount(spDue, coin.decimals, 2, 4), coin.symbol, spWhen + '. Owed by the Sharepool, not part of the balance')
     +stat('Received', F.amount(a.received, coin.decimals, 2, 4), coin.symbol, F.num(a.utxos) + ' unspent outputs')
     +stat('Sent', F.amount(a.sent, coin.decimals, 2, 4), coin.symbol, F.num(a.txs) + ' transactions')
     if a.blocksMined
@@ -24,9 +29,8 @@ block content
           = F.num(a.blocksMined)
           span.unit View all
     if a.sharepool
-      - var spOwed = Number(a.sharepool.credit - a.sharepool.paid) / 10 ** coin.decimals
       +stat('Credited by the Sharepool', F.amount(a.sharepool.credit, coin.decimals, 2, 4), coin.symbol, a.sharepool.inBlocks ? F.num(a.sharepool.shares) + ' shares in ' + F.num(a.sharepool.inBlocks) + ' blocks, latest <a href="' + coin.base + '/block/' + a.sharepool.last + '#settled">#' + F.num(a.sharepool.last) + '</a>' : 'No settled shares')
-      +stat('Paid out', F.amount(a.sharepool.paid, coin.decimals, 2, 4), coin.symbol, F.num(a.sharepool.payouts) + ' payouts' + (a.sharepool.lastPayout != null ? ', latest in <a href="' + coin.base + '/block/' + a.sharepool.lastPayout + '#payouts">#' + F.num(a.sharepool.lastPayout) + '</a>' : '') + (spOwed > 0 ? '; ' + F.num(spOwed, 4) + ' ' + coin.symbol + ' credited and not paid out yet' : ''))
+      +stat('Paid out', F.amount(a.sharepool.paid, coin.decimals, 2, 4), coin.symbol, F.num(a.sharepool.payouts) + ' payouts' + (a.sharepool.lastPayout != null ? ', latest in <a href="' + coin.base + '/block/' + a.sharepool.lastPayout + '#payouts">#' + F.num(a.sharepool.lastPayout) + '</a>' : ''))
       +stat('Share units', F.compact(a.sharepool.units[0] + a.sharepool.units[1], 2), null, coin.lanes.map((l, i) => F.compact(a.sharepool.units[i], 2) + ' on ' + l.name + ' (' + l.hardware + ')').join(', '))
       if a.sharepool.nodes && a.sharepool.nodes.length
         - var mainNode = a.sharepool.nodes[0], nodeUnits = a.sharepool.units[0] + a.sharepool.units[1]
